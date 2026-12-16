@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import TaskModal from '../components/TaskModal'
 import DetalleTareaPanel from '../components/DetalleTareaPanel'
 import CalendarioTareas from '../components/CalendarioTareas'
+import PlanificadorBloques from '../components/PlanificadorBloques'
 import PanelRendimiento from '../components/PanelRendimiento'
 import GoogleCalendarModal from '../components/GoogleCalendarModal'
 import {
@@ -514,6 +515,14 @@ function DashboardAdmin({ tareas, tituloCiclo, cicloSeleccionado, isLoading, pro
           </div>
         </div>
       </div>
+
+      {/* ── BLOQUES HORARIOS + INDICADORES DE CARGA ───────────── */}
+      <PlanificadorBloques
+        tareas={tareas}
+        onClickTarea={handleClickTarea}
+        puedeEditar={true}
+        titulo="Bloques horarios del equipo"
+      />
 
       {/* ── PANEL DE RENDIMIENTO ──────────────────────────────── */}
       <PanelRendimiento

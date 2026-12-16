@@ -9,6 +9,7 @@ import {
 import { useState } from 'react'
 import TaskModal from '../components/TaskModal'
 import DetalleTareaPanel from '../components/DetalleTareaPanel'
+import PlanificadorBloques from '../components/PlanificadorBloques'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 
 const MESES = [
@@ -177,6 +178,8 @@ export default function DetalleIntegrante({ cicloSeleccionado: cicloExterno }) {
   const navigate      = useNavigate()
   const queryClient   = useQueryClient()
   const nombreDecoded = decodeURIComponent(nombre)
+  const { profile }   = useAuth()
+  const esJefe        = ['admin', 'subgerente', 'gerente'].includes(profile?.rol)
 
   const [tareaActiva,      setTareaActiva]      = useState(null)
   const [tareaDetalle,     setTareaDetalle]      = useState(null)
@@ -354,6 +357,20 @@ export default function DetalleIntegrante({ cicloSeleccionado: cicloExterno }) {
           ))}
         </div>
       </div>
+
+      {/* Calendario por bloques horarios + disponibilidad */}
+      {tareas.length > 0 && (
+        <div className="mb-6">
+          <PlanificadorBloques
+            tareas={tareas}
+            soloMia={true}
+            puedeEditar={esJefe || profile?.nombre === nombreDecoded}
+            titulo={`Calendario y disponibilidad de ${nombreDecoded.split(' ')[0]}`}
+            onClickTarea={t => handleClickTarea(t,
+              ['completada', 'completada_con_atraso', 'no_completada'].includes(t.estado))}
+          />
+        </div>
+      )}
 
       {/* Tareas del ciclo */}
       {isLoading ? (

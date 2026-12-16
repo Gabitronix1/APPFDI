@@ -4,6 +4,8 @@ import {
   ChevronLeft, ChevronRight, X, Clock, Users, User,
   AlertTriangle
 } from 'lucide-react'
+import { useBloquesHorarios } from '../hooks/useBloquesHorarios'
+import { inicioBloque, minAHora } from '../lib/bloquesHorarios'
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const MESES_ES    = ['Enero','Febrero','Marzo','Abril','Mayo','Junio',
@@ -72,6 +74,7 @@ function TareaChip({ tarea, hoy, onClick, soloMia }) {
   return (
     <div
       onClick={estaBloqueada ? undefined : onClick}
+      title={`${tarea.nombre_tarea}${inicioBloque(tarea) !== null ? ` · ${minAHora(inicioBloque(tarea))}` : ''}`}
       className={`flex items-center gap-1 px-1.5 py-1 rounded-lg border text-xs
         transition-all duration-150
         ${colores.bg} ${colores.border}
@@ -187,6 +190,12 @@ function AgendaDia({ fecha, tareas, hoy, soloMia, onClose, onClickTarea }) {
       : tareas.filter(t => t.responsable_nombre === filtroIntegrante)
     const orden = { cierre: 0, recurrente_mes: 1, puntual: 2 }
     return [...base].sort((a, b) => {
+      const ha = inicioBloque(a), hb = inicioBloque(b)
+      if (ha !== null || hb !== null) {
+        if (ha === null) return 1
+        if (hb === null) return -1
+        if (ha !== hb) return ha - hb
+      }
       const tipoA = orden[a.tipo] ?? 2, tipoB = orden[b.tipo] ?? 2
       if (tipoA !== tipoB) return tipoA - tipoB
       return (b.duracion_estimada_min ?? 60) - (a.duracion_estimada_min ?? 60)
@@ -357,7 +366,7 @@ function AgendaDia({ fecha, tareas, hoy, soloMia, onClose, onClickTarea }) {
 
         {/* Leyenda altura */}
         <div className="px-4 py-1.5 border-b border-gray-800/50">
-          <span className="text-[10px] text-gray-600">Altura proporcional a la duración estimada</span>
+          <span className="text-[10px] text-gray-600">Ordenado por hora del bloque · altura proporcional a la duración</span>
         </div>
 
         {/* Bloques agenda */}
@@ -399,6 +408,11 @@ function AgendaDia({ fecha, tareas, hoy, soloMia, onClose, onClickTarea }) {
                     </div>
                     <div className="flex items-center gap-1 text-[10px] text-gray-500">
                       <Clock className="w-2.5 h-2.5" />
+                      {inicioBloque(tarea) !== null && (
+                        <span className="text-gray-300 font-medium tabular-nums">
+                          {minAHora(inicioBloque(tarea))}–{minAHora(inicioBloque(tarea) + duracion)} ·
+                        </span>
+                      )}
                       <span>{formatDuracion(duracion)}</span>
                     </div>
                   </div>
@@ -451,7 +465,9 @@ function AgendaDia({ fecha, tareas, hoy, soloMia, onClose, onClickTarea }) {
 }
 
 // ── COMPONENTE PRINCIPAL ──────────────────────────────────────────────────────
-export default function CalendarioTareas({ tareas, onClickTarea, soloMia = false }) {
+export default function CalendarioTareas({ tareas: tareasBase, onClickTarea, soloMia = false }) {
+  // Agrega hora_inicio / fecha_programada a cada tarea (para la agenda del día)
+  const { tareas } = useBloquesHorarios(tareasBase)
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0)
 
   const [vistaCompleta, setVistaCompleta] = useState(false)

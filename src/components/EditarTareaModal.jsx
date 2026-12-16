@@ -130,6 +130,25 @@ export default function EditarTareaModal({ tarea, onClose, cicloId }) {
       })
   }, [])
 
+  // ── BLOQUE HORARIO ─────────────────────────────────────────────
+  // undefined = aún no cargado / columna inexistente → no se envía en el update
+  const [horaOriginal, setHoraOriginal] = useState(undefined)
+  const [horaInicio,   setHoraInicio]   = useState('')
+  useEffect(() => {
+    supabase
+      .from('tasks')
+      .select('hora_inicio')
+      .eq('id', tarea.id)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (error || !data) return
+        const h = data.hora_inicio ? data.hora_inicio.slice(0, 5) : ''
+        setHoraOriginal(h)
+        setHoraInicio(h)
+      })
+  }, [tarea.id])
+  const cambioHora = horaOriginal !== undefined && horaInicio !== horaOriginal
+
   const [tareasSeriePreview, setTareasSeriePreview] = useState([])
   useEffect(() => {
     if (!esSerie) return
@@ -297,6 +316,7 @@ export default function EditarTareaModal({ tarea, onClose, cicloId }) {
     area !== (tarea.area ?? '') ||
     responsableId !== (tarea.responsable_id ?? '') ||
     duracion !== (tarea.duracion_estimada_min ?? 60) ||
+    cambioHora ||
     observaciones !== (tarea.observaciones ?? '')
 
   async function handleGuardar(e) {
@@ -317,6 +337,7 @@ export default function EditarTareaModal({ tarea, onClose, cicloId }) {
         fecha_termino:         fechaTermino,
         condicion:             diaHabilFijo ? 'habil' : 'dia_real',
         duracion_estimada_min: duracion,
+        ...(cambioHora ? { hora_inicio: horaInicio || null } : {}),
       }
 
       const { error: err } = await supabase
@@ -335,6 +356,7 @@ export default function EditarTareaModal({ tarea, onClose, cicloId }) {
             observaciones:         cambios.observaciones,
             responsable_id:        cambios.responsable_id,
             duracion_estimada_min: duracion,
+            ...(cambioHora ? { hora_inicio: horaInicio || null } : {}),
           })
           .in('id', ids)
       }
@@ -346,6 +368,7 @@ export default function EditarTareaModal({ tarea, onClose, cicloId }) {
           responsable_id:        cambios.responsable_id,
           condicion:             cambios.condicion,
           duracion_estimada_min: duracion,
+          ...(cambioHora ? { hora_inicio: horaInicio || null } : {}),
         }
         // Para series semanales, dia_del_mes lo gestiona el bloque de sync más abajo
         if (diaHabilFijo && diaHabilNum && !esSemanalEditable) {
@@ -406,6 +429,7 @@ export default function EditarTareaModal({ tarea, onClose, cicloId }) {
               mes_calendario:        mesCalendario,
               anio_calendario:       anioCalendario,
               duracion_estimada_min: duracion,
+              ...(horaInicio && horaOriginal !== undefined ? { hora_inicio: horaInicio } : {}),
             }))
             const { error: errNuevas } = await supabase.from('tasks').insert(nuevasTareas)
             if (errNuevas) throw errNuevas
@@ -844,6 +868,35 @@ export default function EditarTareaModal({ tarea, onClose, cicloId }) {
                 : `Duración total: ${Math.floor(duracion / 60)} h ${duracion % 60} min`}
             </p>
           </div>
+
+          {/* ── BLOQUE HORARIO ─────────────────────────────────────────── */}
+          {horaOriginal !== undefined && (
+            <div>
+              <div className="flex items-center gap-2 mb-2">
+                <Clock className="w-3.5 h-3.5 text-gray-500" />
+                <label className="text-sm text-gray-400">Hora de inicio del bloque</label>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="time" step="900" value={horaInicio}
+                  onChange={e => setHoraInicio(e.target.value)}
+                  className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm
+                             focus:outline-none focus:border-green-500 [color-scheme:dark]"
+                />
+                {horaInicio && (
+                  <button type="button" onClick={() => setHoraInicio('')}
+                    className="text-xs text-gray-500 hover:text-white">Quitar horario</button>
+                )}
+              </div>
+              <p className="text-xs text-gray-500 mt-1.5">
+                {horaInicio
+                  ? (tarea.template_id
+                      ? 'Los próximos meses heredarán este horario.'
+                      : 'Se mostrará en el calendario por bloques.')
+                  : 'Sin horario: podrás ubicarla desde el calendario por bloques.'}
+              </p>
+            </div>
+          )}
 
           {/* Dependencias */}
           {mostrarDeps && (

@@ -11,6 +11,7 @@ import { useState, useMemo, useEffect } from 'react'
 import TaskModal from '../components/TaskModal'
 import DetalleTareaPanel from '../components/DetalleTareaPanel'
 import CalendarioTareas from '../components/CalendarioTareas'
+import PlanificadorBloques from '../components/PlanificadorBloques'
 import PanelRendimiento from '../components/PanelRendimiento'
 
 const MESES = [
@@ -451,6 +452,14 @@ function DashboardAdmin({ tareas, tituloCiclo, cicloSeleccionado, isLoading, pro
         </div>
       </div>
 
+      {/* ── BLOQUES HORARIOS + INDICADORES DE CARGA ───────────── */}
+      <PlanificadorBloques
+        tareas={tareas}
+        onClickTarea={handleClickTarea}
+        puedeEditar={true}
+        titulo="Bloques horarios del equipo"
+      />
+
       {/* ── PANEL DE RENDIMIENTO ──────────────────────────────── */}
       <PanelRendimiento
         tareas={tareas}
@@ -730,6 +739,15 @@ function DashboardUsuario({ tareas, profile, tituloCiclo, isLoading, onClickTare
         tareas={misTareas}
         onClickTarea={onClickTarea}
         soloMia={true}
+      />
+
+      {/* ── MIS BLOQUES HORARIOS + INDICADORES ────────────────── */}
+      <PlanificadorBloques
+        tareas={misTareas}
+        onClickTarea={onClickTarea}
+        soloMia={true}
+        puedeEditar={true}
+        titulo="Mi calendario por bloques"
       />
 
       {/* ── MIS TAREAS PENDIENTES ─────────────────────────────── */}

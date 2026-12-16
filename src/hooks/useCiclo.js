@@ -277,6 +277,8 @@ export function useCrearCiclo() {
           for (const p of plantillas) {
             const duracion    = p.duracion_estimada_min ?? 60
             const ponderacion = p.ponderacion ?? null
+            // Bloque horario heredado de la plantilla (solo si existe la columna y tiene valor)
+            const bloque      = p.hora_inicio ? { hora_inicio: p.hora_inicio } : {}
 
             // ── Semanal → N tareas con serie_id (soporta múltiples días) ─────
             if (p.tipo === 'recurrente_mes' && p.frecuencia === 'semanal') {
@@ -307,6 +309,7 @@ export function useCrearCiclo() {
                   anio_calendario:       anio,
                   ponderacion,
                   duracion_estimada_min: duracion,
+                  ...bloque,
                 })
               }
               continue
@@ -338,6 +341,7 @@ export function useCrearCiclo() {
                   anio_calendario:       anio,
                   ponderacion,
                   duracion_estimada_min: duracion,
+                  ...bloque,
                 })
               }
               continue
@@ -364,6 +368,7 @@ export function useCrearCiclo() {
               anio_calendario:       anio,
               ponderacion,
               duracion_estimada_min: duracion,
+              ...bloque,
             })
           }
 

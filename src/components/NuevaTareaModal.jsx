@@ -90,6 +90,7 @@ export default function NuevaTareaModal({ cicloSeleccionado, onClose, onCreada, 
     dia_habil_fijo:        false,
     dia_habil_num:         '',
     duracion_estimada_min: 60,
+    hora_inicio:           '',
   })
   const [loading, setLoading] = useState(false)
   const [error, setError]     = useState('')
@@ -330,6 +331,7 @@ export default function NuevaTareaModal({ cicloSeleccionado, onClose, onCreada, 
     setError('')
 
     const duracion = parseInt(form.duracion_estimada_min) || 60
+    const bloque   = form.hora_inicio ? { hora_inicio: form.hora_inicio } : {}
 
     try {
       let tareaCreada = null
@@ -368,6 +370,7 @@ export default function NuevaTareaModal({ cicloSeleccionado, onClose, onCreada, 
             frecuencia:            form.frecuencia,
             activo:                true,
             duracion_estimada_min: duracion,
+            ...bloque,
           })
           .select()
           .single()
@@ -393,6 +396,7 @@ export default function NuevaTareaModal({ cicloSeleccionado, onClose, onCreada, 
           mes_calendario:        mesCiclo,
           anio_calendario:       anioCiclo,
           duracion_estimada_min: duracion,
+          ...bloque,
         }))
 
         const { data: tareasCreadas, error: errTareas } = await supabase
@@ -428,6 +432,7 @@ export default function NuevaTareaModal({ cicloSeleccionado, onClose, onCreada, 
               frecuencia:            form.tipo === 'recurrente_mes' ? form.frecuencia : null,
               activo:                true,
               duracion_estimada_min: duracion,
+              ...bloque,
             })
             .select()
             .single()
@@ -453,6 +458,7 @@ export default function NuevaTareaModal({ cicloSeleccionado, onClose, onCreada, 
           mes_calendario:        mesCiclo,
           anio_calendario:       anioCiclo,
           duracion_estimada_min: duracion,
+          ...bloque,
           template_id:           plantillaSimple?.id ?? null,
         })
         .select()
@@ -889,6 +895,33 @@ export default function NuevaTareaModal({ cicloSeleccionado, onClose, onCreada, 
               {form.duracion_estimada_min === 0
                 ? 'Sin duración definida'
                 : `Duración total: ${Math.floor(form.duracion_estimada_min / 60)} h ${form.duracion_estimada_min % 60} min`}
+            </p>
+          </div>
+
+          {/* ── BLOQUE HORARIO ─────────────────────────────────────────── */}
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <Clock className="w-3.5 h-3.5 text-gray-500" />
+              <label className="text-sm text-gray-400">Hora de inicio del bloque <span className="text-gray-600">(opcional)</span></label>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="time" step="900" value={form.hora_inicio}
+                onChange={e => setForm(prev => ({ ...prev, hora_inicio: e.target.value }))}
+                className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm
+                           focus:outline-none focus:border-green-500 [color-scheme:dark]"
+              />
+              {form.hora_inicio && (
+                <button type="button" onClick={() => setForm(prev => ({ ...prev, hora_inicio: '' }))}
+                  className="text-xs text-gray-500 hover:text-white">Quitar</button>
+              )}
+            </div>
+            <p className="text-xs text-gray-500 mt-1.5">
+              {form.hora_inicio
+                ? (form.tipo === 'recurrente_mes' || form.tipo === 'cierre'
+                    ? 'Se aplicará a cada repetición y a los próximos meses.'
+                    : 'Aparecerá en el calendario por bloques a esta hora.')
+                : 'Si lo dejas vacío, la tarea quedará "sin horario" y podrás ubicarla después desde el calendario por bloques.'}
             </p>
           </div>
 
