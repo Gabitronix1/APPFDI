@@ -2,19 +2,22 @@ import { useState, useMemo, useRef, useEffect } from 'react'
 import {
   ChevronLeft, ChevronRight, Pencil, Check, X, Wand2, Clock, CalendarRange,
   RefreshCw, CalendarClock, Sparkles, AlertTriangle, Trash2, ExternalLink, Database,
+  Plus, Users, UserRound,
 } from 'lucide-react'
 import { useBloquesHorarios, useGuardarBloques } from '../hooks/useBloquesHorarios'
 import IndicadoresCarga from './IndicadoresCarga'
+import CrearTareaRapida, { puedeCrearEn } from './CrearTareaRapida'
 import {
   JORNADA_INICIO_MIN, JORNADA_FIN_MIN, SNAP_MIN, DIAS_CORTOS, MESES_ES,
   fechaStr, parseFecha, lunesDe, sumarDias, minAHora, formatDur,
   duracionDe, fechaBloque, inicioBloque, tieneHorario, layoutCarriles,
-  hayConflicto, proponerAutoasignacion, esHabil, tipoDe,
+  hayConflicto, proponerAutoasignacion, esHabil, tipoDe, colorCarga, JORNADA_MIN,
 } from '../lib/bloquesHorarios'
 
 const PX_MIN = 1          // 1px por minuto → 60px por hora
 const MIN_ALTO_BLOQUE = 20
 const MAX_SIN_HORARIO = 3
+const SLOT_CREAR = 30     // al hacer click en un hueco, la tarea parte en la media hora
 
 const ESTILO_TIPO = {
   cierre:         { borde: 'border-l-blue-500',   bg: 'bg-blue-950/70',   text: 'text-blue-200',   icon: RefreshCw },
@@ -167,7 +170,7 @@ function Bloque({ item, rangoIni, mostrarResponsable, editando, conflicto, onCli
     <div
       draggable={editando}
       onDragStart={e => onDragStart(e, tarea)}
-      onClick={() => onClick(tarea)}
+      onClick={e => { e.stopPropagation(); onClick(tarea) }}
       title={`${tarea.nombre_tarea}\n${minAHora(inicio)}–${minAHora(inicio + dur)} · ${formatDur(dur)}${tarea.responsable_nombre ? `\n${tarea.responsable_nombre}` : ''}`}
       className={`absolute rounded-md border-l-4 ${est.borde} ${est.bg} px-1.5 py-0.5 overflow-hidden
         text-[11px] leading-tight shadow-sm transition
@@ -230,8 +233,15 @@ function ChipSinHorario({ tarea, mostrarResponsable, editando, onClick, onDragSt
 //   soloMia:      calendario de una sola persona (oculta filtro y tabla de equipo)
 //   puedeEditar:  muestra el botón "Editar bloques"
 //   onClickTarea: abre la tarea (fuera del modo edición)
+//   crearTarea:   { ciclo, departamento } → habilita crear tareas haciendo click
+//                 en un hueco de la grilla (sólo ciclos activos)
+//   responsable:  { id, nombre } dueño de la agenda cuando soloMia
+//   equipo:       [{ id, nombre }] integrantes para el selector rápido (además
+//                 de los que ya tienen tareas)
+//   onVerIntegrante: abre la ficha de una persona (vista de jefatura)
 export default function PlanificadorBloques({
   tareas: tareasBase, soloMia = false, puedeEditar = false, onClickTarea, titulo = 'Bloques horarios',
+  crearTarea = null, responsable = null, equipo = null, onVerIntegrante = null,
 }) {
   const { tareas: tareasServidor, faltaMigracion, isLoading } = useBloquesHorarios(tareasBase)
   const guardarBloques = useGuardarBloques()
@@ -255,7 +265,10 @@ export default function PlanificadorBloques({
   const [preview, setPreview]       = useState(null)   // { fecha, inicio, dur }
   const [aviso, setAviso]           = useState(null)   // { tipo, texto }
   const [propuesta, setPropuesta]   = useState(null)   // autoasignación pendiente de confirmar
+  const [hueco, setHueco]           = useState(null)   // { fecha, inicio } bajo el mouse
+  const [nueva, setNueva]           = useState(null)   // valores iniciales de la tarea a crear
   const arrastre = useRef(null)                         // { tarea, offsetMin }
+  const puedeCrear = puedeCrearEn(crearTarea)
 
   useEffect(() => {
     if (!aviso) return
@@ -264,9 +277,17 @@ export default function PlanificadorBloques({
   }, [aviso])
 
   const integrantes = useMemo(
-    () => [...new Set(tareas.map(t => t.responsable_nombre).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')),
-    [tareas]
+    () => [...new Set([
+      ...tareas.map(t => t.responsable_nombre),
+      ...(equipo ?? []).map(u => u.nombre),
+    ].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')),
+    [tareas, equipo]
   )
+  // Si la persona elegida ya no está (p. ej. cambió el depto), volver al equipo
+  useEffect(() => {
+    if (integrante !== 'todos' && integrantes.length && !integrantes.includes(integrante)) setIntegrante('todos')
+  }, [integrantes, integrante])
+
   const filtradas = useMemo(
     () => (soloMia || integrante === 'todos') ? tareas : tareas.filter(t => t.responsable_nombre === integrante),
     [tareas, integrante, soloMia]
@@ -316,6 +337,55 @@ export default function PlanificadorBloques({
   const hoyStr = fechaStr(new Date())
   const labelSemana = `${dias[0].getDate()} ${MESES_ES[dias[0].getMonth()].slice(0, 3)} – ${dias[dias.length - 1].getDate()} ${MESES_ES[dias[dias.length - 1].getMonth()].slice(0, 3)} ${dias[dias.length - 1].getFullYear()}`
   const labelPeriodo = periodo === 'semana' ? 'esta semana' : MESES_ES[desde.getMonth()]
+
+  // Horas planificadas por persona en la semana visible (para el selector)
+  const minSemanaPor = useMemo(() => {
+    const ini = fechaStr(lunes), fin = fechaStr(sumarDias(lunes, 6))
+    const m = {}
+    for (const t of tareas) {
+      const f = fechaBloque(t)
+      if (!f || f < ini || f > fin || !t.responsable_nombre) continue
+      m[t.responsable_nombre] = (m[t.responsable_nombre] ?? 0) + duracionDe(t)
+    }
+    return m
+  }, [tareas, lunes])
+
+  function saltarIntegrante(paso) {
+    const lista = ['todos', ...integrantes]
+    const i = lista.indexOf(integrante)
+    setIntegrante(lista[(i + paso + lista.length) % lista.length])
+  }
+
+  // ── Crear tarea desde la grilla ──────────────────────────────────────────
+  function responsableDeLaAgenda() {
+    if (soloMia) return responsable ? { responsable_id: responsable.id, responsable_nombre: responsable.nombre } : {}
+    if (integrante === 'todos') return {}
+    const u = (equipo ?? []).find(x => x.nombre === integrante)
+    return { responsable_id: u?.id, responsable_nombre: integrante }
+  }
+
+  function minutoHueco(e) {
+    const rect = e.currentTarget.getBoundingClientRect()
+    const raw  = rangoIni + (e.clientY - rect.top) / PX_MIN
+    return Math.max(0, Math.min(24 * 60 - SLOT_CREAR, Math.floor(raw / SLOT_CREAR) * SLOT_CREAR))
+  }
+
+  function handleMoverHueco(e, fecha) {
+    if (!puedeCrear || arrastre.current) return
+    if (e.target !== e.currentTarget) { if (hueco) setHueco(null); return }
+    const inicio = minutoHueco(e)
+    if (hueco?.fecha !== fecha || hueco?.inicio !== inicio) setHueco({ fecha, inicio })
+  }
+
+  function handleClickHueco(e, fecha) {
+    if (!puedeCrear || e.target !== e.currentTarget) return
+    abrirNueva(fecha, minAHora(minutoHueco(e)))
+  }
+
+  function abrirNueva(fecha, hora = null) {
+    setHueco(null)
+    setNueva({ fecha, hora_inicio: hora ?? '', ...responsableDeLaAgenda() })
+  }
 
   // ── Guardado ───────────────────────────────────────────────────────────────
   function guardar(cambios, textoOk) {
@@ -448,14 +518,6 @@ export default function PlanificadorBloques({
           </div>
         </div>
 
-        {!soloMia && integrantes.length > 1 && (
-          <select value={integrante} onChange={e => setIntegrante(e.target.value)}
-            className="bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-gray-200">
-            <option value="todos">Todo el equipo</option>
-            {integrantes.map(n => <option key={n} value={n}>{n}</option>)}
-          </select>
-        )}
-
         <div className="flex items-center gap-1 bg-gray-800 rounded-lg p-0.5">
           <button onClick={() => setLunes(sumarDias(lunes, -7))}
             className="p-1.5 rounded-md text-gray-400 hover:text-white hover:bg-gray-700 transition">
@@ -480,6 +542,60 @@ export default function PlanificadorBloques({
           </button>
         )}
       </div>
+
+      {/* Selector rápido de agendas (jefaturas) */}
+      {!soloMia && integrantes.length > 1 && (
+        <div className="flex items-center gap-2 px-3 sm:px-5 py-2 border-b border-gray-800 bg-gray-800/20">
+          <button onClick={() => saltarIntegrante(-1)} title="Agenda anterior"
+            className="p-1.5 rounded-md text-gray-400 hover:text-white hover:bg-gray-700 transition shrink-0">
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </button>
+          <div className="flex items-center gap-1.5 overflow-x-auto scroll-dark flex-1 py-0.5">
+            <button onClick={() => setIntegrante('todos')}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium whitespace-nowrap transition
+                ${integrante === 'todos' ? 'bg-green-900 text-green-200 ring-1 ring-green-600' : 'bg-gray-800 text-gray-400 hover:bg-gray-700 hover:text-white'}`}>
+              <Users className="w-3 h-3" /> Todo el equipo
+            </button>
+            {integrantes.map(n => {
+              const min   = minSemanaPor[n] ?? 0
+              const pct   = Math.round((min / (5 * JORNADA_MIN)) * 100)
+              const color = colorCarga(pct)
+              const activo = integrante === n
+              return (
+                <button key={n} onClick={() => setIntegrante(n)}
+                  title={`${n} · ${formatDur(min)} planificadas en la semana (${pct}%)`}
+                  className={`flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full text-xs whitespace-nowrap transition
+                    ${activo ? 'bg-blue-900/70 text-white ring-1 ring-blue-500' : 'bg-gray-800 text-gray-300 hover:bg-gray-700 hover:text-white'}`}>
+                  <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold
+                    ${activo ? 'bg-blue-600 text-white' : 'bg-blue-950 text-blue-300'}`}>
+                    {iniciales(n)}
+                  </span>
+                  {n.split(' ')[0]} {n.split(' ')[1]?.charAt(0) ?? ''}{n.split(' ')[1] ? '.' : ''}
+                  <span className={`tabular-nums text-[10px] ${color.text}`}>{min > 0 ? formatDur(min) : '—'}</span>
+                </button>
+              )
+            })}
+          </div>
+          <button onClick={() => saltarIntegrante(1)} title="Agenda siguiente"
+            className="p-1.5 rounded-md text-gray-400 hover:text-white hover:bg-gray-700 transition shrink-0">
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+          {onVerIntegrante && integrante !== 'todos' && (
+            <button onClick={() => onVerIntegrante(integrante)}
+              className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs text-gray-300 bg-gray-800 hover:bg-gray-700 hover:text-white transition shrink-0">
+              <UserRound className="w-3.5 h-3.5" /> Ver ficha
+            </button>
+          )}
+        </div>
+      )}
+
+      {puedeCrear && !editando && (
+        <div className="px-5 py-1.5 border-b border-gray-800/60 text-[11px] text-gray-500 flex items-center gap-1.5">
+          <Plus className="w-3 h-3 text-green-500" />
+          Haz click en un hueco del calendario para crear una tarea en ese horario
+          {!soloMia && integrante === 'todos' ? ' (elige una persona arriba para asignársela directo)' : ''}.
+        </div>
+      )}
 
       {faltaMigracion && (
         <div className="flex items-start gap-2 px-5 py-3 bg-amber-950/40 border-b border-amber-900/50 text-xs text-amber-300">
@@ -528,7 +644,13 @@ export default function PlanificadorBloques({
                   onDragOver={e => { if (arrastre.current) e.preventDefault() }}
                   onDrop={e => handleDropSinHorario(e, f)}
                   className={`border-l border-gray-800 px-1 pb-1.5 ${esHoy ? 'bg-green-950/20' : ''}`}>
-                  <div className="text-center py-1.5">
+                  <div className="text-center py-1.5 relative group">
+                    {puedeCrear && (
+                      <button onClick={() => abrirNueva(f)} title="Nueva tarea este día (sin horario)"
+                        className="absolute right-0 top-1 p-0.5 rounded text-gray-600 hover:text-green-400 hover:bg-gray-800 opacity-0 group-hover:opacity-100 focus:opacity-100 transition">
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     <p className={`text-[11px] font-medium ${esHoy ? 'text-green-400' : habil ? 'text-gray-400' : 'text-gray-600'}`}>
                       {DIAS_CORTOS[(d.getDay() + 6) % 7]} {d.getDate()}
                       {!habil && <span className="ml-1 text-[9px] text-gray-600">feriado</span>}
@@ -553,7 +675,7 @@ export default function PlanificadorBloques({
           </div>
 
           {/* Cuerpo horario */}
-          <div className="max-h-[560px] overflow-y-auto scroll-dark">
+          <div className="max-h-[560px] lg:max-h-[700px] overflow-y-auto scroll-dark">
             <div className="grid relative" style={{ gridTemplateColumns: `48px repeat(${dias.length}, minmax(0, 1fr))` }}>
               {/* Columna de horas */}
               <div className="relative" style={{ height: (rangoFin - rangoIni) * PX_MIN }}>
@@ -575,15 +697,18 @@ export default function PlanificadorBloques({
                     onDragOver={e => handleDragOverDia(e, f)}
                     onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setPreview(null) }}
                     onDrop={e => handleDropDia(e, f)}
-                    className={`relative border-l border-gray-800 ${esHoy ? 'bg-green-950/10' : ''}`}
+                    onMouseMove={e => handleMoverHueco(e, f)}
+                    onMouseLeave={() => setHueco(null)}
+                    onClick={e => handleClickHueco(e, f)}
+                    className={`relative border-l border-gray-800 ${esHoy ? 'bg-green-950/10' : ''} ${puedeCrear ? 'cursor-cell' : ''}`}
                     style={{ height: (rangoFin - rangoIni) * PX_MIN }}
                   >
                     {/* líneas de hora */}
                     {horas.map(m => (
-                      <div key={m} className="absolute inset-x-0 border-t border-gray-800/70" style={{ top: (m - rangoIni) * PX_MIN }} />
+                      <div key={m} className="absolute inset-x-0 border-t border-gray-800/70 pointer-events-none" style={{ top: (m - rangoIni) * PX_MIN }} />
                     ))}
                     {horas.map(m => (
-                      <div key={`h${m}`} className="absolute inset-x-0 border-t border-gray-800/30 border-dashed" style={{ top: (m + 30 - rangoIni) * PX_MIN }} />
+                      <div key={`h${m}`} className="absolute inset-x-0 border-t border-gray-800/30 border-dashed pointer-events-none" style={{ top: (m + 30 - rangoIni) * PX_MIN }} />
                     ))}
                     {/* almuerzo 13–14 de referencia */}
                     <div className="absolute inset-x-0 bg-gray-800/20 pointer-events-none"
@@ -597,6 +722,15 @@ export default function PlanificadorBloques({
                         conflicto={hayConflicto(it.tarea, conHora)}
                         onClick={handleClickBloque} onDragStart={handleDragStart} />
                     ))}
+
+                    {hueco?.fecha === f && !preview && (
+                      <div className="absolute inset-x-0.5 rounded-md border border-dashed border-green-500/70 bg-green-500/10 pointer-events-none flex items-start gap-1 px-1.5 py-0.5 text-[10px] text-green-300 z-[5]"
+                        style={{ top: (hueco.inicio - rangoIni) * PX_MIN, height: 60 * PX_MIN - 2 }}>
+                        <Plus className="w-3 h-3 shrink-0" />
+                        <span className="tabular-nums">{minAHora(hueco.inicio)}</span>
+                        <span className="truncate">Nueva tarea</span>
+                      </div>
+                    )}
 
                     {preview?.fecha === f && (
                       <div className="absolute inset-x-0.5 rounded-md border-2 border-dashed border-green-400 bg-green-500/10 pointer-events-none flex items-start justify-end p-0.5"
@@ -674,6 +808,15 @@ export default function PlanificadorBloques({
               : `${t.nombre_tarea}: ${cambio.hora_inicio}${cambio.aplicarSerie ? ' (toda la serie)' : ''}`)
             setEditor(null)
           }}
+        />
+      )}
+
+      {nueva && (
+        <CrearTareaRapida
+          config={crearTarea}
+          inicial={nueva}
+          onClose={() => setNueva(null)}
+          onCreada={t => setAviso({ tipo: 'ok', texto: t ? `Tarea creada: ${t.nombre_tarea}` : 'Tarea creada' })}
         />
       )}
 

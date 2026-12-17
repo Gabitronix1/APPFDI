@@ -9,6 +9,7 @@ import CalendarioTareas from '../components/CalendarioTareas'
 import PlanificadorBloques from '../components/PlanificadorBloques'
 import PanelRendimiento from '../components/PanelRendimiento'
 import GoogleCalendarModal from '../components/GoogleCalendarModal'
+import { useEquipo } from '../hooks/useEquipo'
 import {
   Calendar, Users, User, RefreshCw, CalendarClock,
   Sparkles, ChevronRight, X, CheckCircle2, ChevronDown, ChevronUp,
@@ -361,6 +362,13 @@ function FilaMetricas({ tareasCierre, tareasRecurrentes, tareasPuntuales,
 // ─── DASHBOARD ADMIN (del depto activo) ───────────────────────────────────────
 function DashboardAdmin({ tareas, tituloCiclo, cicloSeleccionado, isLoading, profile, esCicloCerrado, impactosDep = {} }) {
   const navigate    = useNavigate()
+  const { data: equipo = [] } = useEquipo(profile?.departamento)
+  const crearTarea  = useMemo(
+    () => ({ ciclo: cicloSeleccionado, departamento: profile?.departamento }),
+    [cicloSeleccionado, profile?.departamento]
+  )
+  const verIntegrante = nombre =>
+    navigate(`/integrante/${encodeURIComponent(nombre)}`, { state: { cicloId: cicloSeleccionado?.id } })
   const queryClient = useQueryClient()
   const [modalBloque,        setModalBloque]        = useState(null)
   const [filtroModalUsuario, setFiltroModalUsuario] = useState('todos')
@@ -461,12 +469,15 @@ function DashboardAdmin({ tareas, tituloCiclo, cicloSeleccionado, isLoading, pro
       />
 
       {/* ── CALENDARIO + EQUIPO ───────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <CalendarioTareas
-          tareas={tareas}
-          onClickTarea={handleClickTarea}
-          soloMia={false}
-        />
+      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div className="xl:col-span-2 min-w-0">
+          <CalendarioTareas
+            tareas={tareas}
+            onClickTarea={handleClickTarea}
+            soloMia={false}
+            crearTarea={crearTarea}
+          />
+        </div>
 
         <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden">
           <div className="flex items-center gap-2 px-5 py-4 border-b border-gray-800">
@@ -487,7 +498,7 @@ function DashboardAdmin({ tareas, tituloCiclo, cicloSeleccionado, isLoading, pro
                 const iniciales = nombre.split(' ').map(n => n.charAt(0)).join('').slice(0, 2)
                 return (
                   <div key={nombre}
-                    onClick={() => navigate(`/integrante/${encodeURIComponent(nombre)}`, { state: { cicloId: cicloSeleccionado?.id } })}
+                    onClick={() => verIntegrante(nombre)}
                     className="flex items-center gap-3 px-5 py-3 hover:bg-gray-800/40 cursor-pointer transition group"
                   >
                     <div className="w-8 h-8 rounded-full bg-blue-900 flex items-center justify-center shrink-0">
@@ -522,6 +533,9 @@ function DashboardAdmin({ tareas, tituloCiclo, cicloSeleccionado, isLoading, pro
         onClickTarea={handleClickTarea}
         puedeEditar={true}
         titulo="Bloques horarios del equipo"
+        crearTarea={crearTarea}
+        equipo={equipo}
+        onVerIntegrante={verIntegrante}
       />
 
       {/* ── PANEL DE RENDIMIENTO ──────────────────────────────── */}
@@ -833,7 +847,7 @@ export default function DashboardSubgerente({ cicloSeleccionado: _cicloSeleccion
   )
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
+    <div className="max-w-app mx-auto px-4 sm:px-6 2xl:px-8 py-8">
 
       {/* HEADER */}
       <div className="flex items-start justify-between mb-6">
@@ -974,6 +988,7 @@ export default function DashboardSubgerente({ cicloSeleccionado: _cicloSeleccion
               tareas={tareasActivo}
               onClickTarea={setTareaActiva}
               soloMia={false}
+              crearTarea={{ ciclo: cicloActivo, departamento: deptoActivo }}
             />
 
             {/* DASHBOARD ADMIN DEL DEPTO */}

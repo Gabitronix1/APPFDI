@@ -2,10 +2,11 @@ import { useState, useMemo } from 'react'
 import {
   RefreshCw, CalendarClock, Sparkles, Lock,
   ChevronLeft, ChevronRight, X, Clock, Users, User,
-  AlertTriangle
+  AlertTriangle, Plus
 } from 'lucide-react'
 import { useBloquesHorarios } from '../hooks/useBloquesHorarios'
-import { inicioBloque, minAHora } from '../lib/bloquesHorarios'
+import { inicioBloque, minAHora, fechaStr as aFechaStr } from '../lib/bloquesHorarios'
+import CrearTareaRapida, { puedeCrearEn } from './CrearTareaRapida'
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 const MESES_ES    = ['Enero','Febrero','Marzo','Abril','Mayo','Junio',
@@ -94,7 +95,7 @@ function TareaChip({ tarea, hoy, onClick, soloMia }) {
 }
 
 // ── COLUMNA DÍA ───────────────────────────────────────────────────────────────
-function DiaCol({ fecha, tareas, hoy, esHoy, onClickTarea, onClickDia, soloMia, MAX_VISIBLE = 3 }) {
+function DiaCol({ fecha, tareas, hoy, esHoy, onClickTarea, onClickDia, soloMia, puedeCrear, MAX_VISIBLE = 3 }) {
   const [expandido, setExpandido] = useState(false)
   const esPasado = fecha < hoy && !esHoy
 
@@ -120,10 +121,10 @@ function DiaCol({ fecha, tareas, hoy, esHoy, onClickTarea, onClickDia, soloMia, 
     >
       {/* Header día */}
       <div
-        onClick={() => tareasDelDia.length > 0 && onClickDia(fecha, tareasDelDia)}
+        onClick={() => (tareasDelDia.length > 0 || puedeCrear) && onClickDia(fecha, tareasDelDia)}
         className={`px-2 py-2 text-center border-b transition
           ${esHoy ? 'border-green-500/30' : 'border-gray-800/50'}
-          ${tareasDelDia.length > 0 ? 'cursor-pointer hover:bg-white/5 rounded-t-xl' : ''}`}
+          ${tareasDelDia.length > 0 || puedeCrear ? 'cursor-pointer hover:bg-white/5 rounded-t-xl' : ''}`}
       >
         <p className={`text-xs font-medium ${esHoy ? 'text-green-400' : esPasado ? 'text-gray-600' : 'text-gray-400'}`}>
           {DIAS_SEMANA[(fecha.getDay() + 6) % 7]}
@@ -152,7 +153,12 @@ function DiaCol({ fecha, tareas, hoy, esHoy, onClickTarea, onClickDia, soloMia, 
       {/* Chips */}
       <div className="p-1.5 space-y-1 flex-1">
         {tareasDelDia.length === 0 ? (
-          <div className="h-6" />
+          puedeCrear
+            ? <button onClick={() => onClickDia(fecha, tareasDelDia)} title="Nueva tarea este día"
+                className="w-full h-6 flex items-center justify-center rounded-lg text-gray-700 hover:text-green-400 hover:bg-gray-800/60 transition">
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            : <div className="h-6" />
         ) : (
           <>
             {visibles.map(t => (
@@ -173,7 +179,10 @@ function DiaCol({ fecha, tareas, hoy, esHoy, onClickTarea, onClickDia, soloMia, 
 }
 
 // ── PANEL AGENDA ──────────────────────────────────────────────────────────────
-function AgendaDia({ fecha, tareas, hoy, soloMia, onClose, onClickTarea }) {
+// Horas que se ofrecen para crear una tarea desde la agenda del día
+const HORAS_SLOT = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+
+function AgendaDia({ fecha, tareas, hoy, soloMia, onClose, onClickTarea, onCrear }) {
   const [filtroIntegrante, setFiltroIntegrante] = useState('todos')
 
   const esHoy    = fecha.getTime() === hoy.getTime()
@@ -230,6 +239,22 @@ function AgendaDia({ fecha, tareas, hoy, soloMia, onClose, onClickTarea }) {
   }
 
   const labelFecha = `${DIAS_SEMANA[(fecha.getDay() + 6) % 7]} ${fecha.getDate()} de ${MESES_ES[fecha.getMonth()]}`
+
+  // Bloques ocupados (de la persona filtrada, o de quien sea la agenda)
+  const ocupado = h => tareasFiltradas.some(t => {
+    const ini = inicioBloque(t)
+    if (ini === null) return false
+    const fin = ini + (t.duracion_estimada_min ?? 60)
+    return ini < (h + 1) * 60 && h * 60 < fin
+  })
+
+  function crear(hora) {
+    onCrear({
+      fecha: aFechaStr(fecha),
+      hora_inicio: hora,
+      ...(filtroIntegrante !== 'todos' ? { responsable_nombre: filtroIntegrante } : {}),
+    })
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex">
@@ -364,6 +389,41 @@ function AgendaDia({ fecha, tareas, hoy, soloMia, onClose, onClickTarea }) {
           </div>
         )}
 
+        {/* Crear tarea en un horario del día */}
+        {onCrear && (
+          <div className="px-4 py-3 border-b border-gray-800">
+            <div className="flex items-center justify-between mb-2">
+              <span className="flex items-center gap-1.5 text-xs text-gray-400 font-medium">
+                <Plus className="w-3 h-3 text-green-400" />
+                Nueva tarea{filtroIntegrante !== 'todos' ? ` para ${filtroIntegrante.split(' ')[0]}` : ''}
+              </span>
+              <button onClick={() => crear('')}
+                className="text-[10px] text-gray-500 hover:text-green-300 transition">
+                Sin horario
+              </button>
+            </div>
+            <div className="grid grid-cols-6 gap-1">
+              {HORAS_SLOT.map(h => {
+                const lleno = ocupado(h)
+                const hora  = `${String(h).padStart(2, '0')}:00`
+                return (
+                  <button key={h} onClick={() => crear(hora)}
+                    title={lleno ? `${hora} · ya hay un bloque en este horario` : `Crear tarea a las ${hora}`}
+                    className={`py-1 rounded-md text-[11px] tabular-nums border transition
+                      ${lleno
+                        ? 'border-gray-800 bg-gray-800/40 text-gray-600 hover:text-gray-300'
+                        : 'border-green-900/60 bg-green-950/30 text-green-300 hover:bg-green-900/50'}`}>
+                    {hora}
+                  </button>
+                )
+              })}
+            </div>
+            {!soloMia && filtroIntegrante === 'todos' && (
+              <p className="text-[10px] text-gray-600 mt-1.5">Elige un integrante arriba para asignársela directo.</p>
+            )}
+          </div>
+        )}
+
         {/* Leyenda altura */}
         <div className="px-4 py-1.5 border-b border-gray-800/50">
           <span className="text-[10px] text-gray-600">Ordenado por hora del bloque · altura proporcional a la duración</span>
@@ -374,7 +434,9 @@ function AgendaDia({ fecha, tareas, hoy, soloMia, onClose, onClickTarea }) {
           {tareasFiltradas.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <User className="w-8 h-8 text-gray-700 mb-2" />
-              <p className="text-gray-500 text-sm">Sin tareas para este integrante</p>
+              <p className="text-gray-500 text-sm">
+                {tareas.length === 0 ? 'Sin tareas este día' : 'Sin tareas para este integrante'}
+              </p>
             </div>
           ) : (
             tareasFiltradas.map(tarea => {
@@ -465,7 +527,9 @@ function AgendaDia({ fecha, tareas, hoy, soloMia, onClose, onClickTarea }) {
 }
 
 // ── COMPONENTE PRINCIPAL ──────────────────────────────────────────────────────
-export default function CalendarioTareas({ tareas: tareasBase, onClickTarea, soloMia = false }) {
+//   crearTarea:  { ciclo, departamento } → permite crear tareas desde la agenda del día
+//   responsable: { id, nombre } dueño del calendario cuando soloMia
+export default function CalendarioTareas({ tareas: tareasBase, onClickTarea, soloMia = false, crearTarea = null, responsable = null }) {
   // Agrega hora_inicio / fecha_programada a cada tarea (para la agenda del día)
   const { tareas } = useBloquesHorarios(tareasBase)
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0)
@@ -473,6 +537,16 @@ export default function CalendarioTareas({ tareas: tareasBase, onClickTarea, sol
   const [vistaCompleta, setVistaCompleta] = useState(false)
   const [semanaOffset,  setSemanaOffset]  = useState(0)
   const [agendaDia,     setAgendaDia]     = useState(null)
+  const [nueva,         setNueva]         = useState(null)
+  const puedeCrear = puedeCrearEn(crearTarea)
+
+  function abrirNueva(inicial) {
+    setAgendaDia(null)
+    setNueva({
+      ...inicial,
+      ...(soloMia && responsable ? { responsable_id: responsable.id, responsable_nombre: responsable.nombre } : {}),
+    })
+  }
 
   const diasSemana = useMemo(() => {
     const lunes     = new Date(hoy)
@@ -594,7 +668,7 @@ export default function CalendarioTareas({ tareas: tareasBase, onClickTarea, sol
             </div>
             <div className="flex items-center gap-1.5">
               <Clock className="w-3 h-3 text-gray-600" />
-              <span className="text-xs text-gray-600">Click para agenda</span>
+              <span className="text-xs text-gray-600">{puedeCrear ? 'Click en el día: agenda y nueva tarea' : 'Click para agenda'}</span>
             </div>
           </div>
         </div>
@@ -606,7 +680,7 @@ export default function CalendarioTareas({ tareas: tareasBase, onClickTarea, sol
               const esHoy = dia.getTime() === hoy.getTime()
               return (
                 <DiaCol key={i} fecha={dia} tareas={tareas} hoy={hoy} esHoy={esHoy}
-                  onClickTarea={onClickTarea} onClickDia={abrirAgenda} soloMia={soloMia} />
+                  onClickTarea={onClickTarea} onClickDia={abrirAgenda} soloMia={soloMia} puedeCrear={puedeCrear} />
               )
             })}
           </div>
@@ -635,9 +709,9 @@ export default function CalendarioTareas({ tareas: tareasBase, onClickTarea, sol
 
                 return (
                   <div key={i}
-                    onClick={() => tareasDelDia.length > 0 && abrirAgenda(dia, tareasDelDia)}
+                    onClick={() => (tareasDelDia.length > 0 || puedeCrear) && abrirAgenda(dia, tareasDelDia)}
                     className={`rounded-xl border p-1.5 min-h-[70px] transition
-                      ${tareasDelDia.length > 0 ? 'cursor-pointer hover:bg-white/5' : ''}
+                      ${tareasDelDia.length > 0 || puedeCrear ? 'cursor-pointer hover:bg-white/5' : ''}
                       ${esHoy              ? 'border-green-500/50 bg-green-950/20'
                       : sobrecargado && !esPasado ? 'border-red-700/40 bg-gray-900/30'
                       : esPasado           ? 'border-gray-800/30 bg-transparent'
@@ -687,7 +761,12 @@ export default function CalendarioTareas({ tareas: tareasBase, onClickTarea, sol
           soloMia={soloMia}
           onClose={() => setAgendaDia(null)}
           onClickTarea={onClickTarea}
+          onCrear={puedeCrear ? abrirNueva : null}
         />
+      )}
+
+      {nueva && (
+        <CrearTareaRapida config={crearTarea} inicial={nueva} onClose={() => setNueva(null)} />
       )}
     </>
   )

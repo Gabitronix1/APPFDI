@@ -125,7 +125,7 @@ export default function Navbar({ cicloSeleccionado, onCambiarCiclo,
   return (
     <>
       <nav className="bg-gray-900 border-b border-gray-800 px-3 py-2">
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-2">
+        <div className="max-w-app mx-auto sm:px-3 2xl:px-5 flex items-center justify-between gap-2">
 
           {/* Logo */}
           <div className="items-center gap-2 shrink-0 hidden sm:flex">

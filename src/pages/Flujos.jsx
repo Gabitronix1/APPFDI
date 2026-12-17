@@ -1399,7 +1399,7 @@ export default function Flujos({ cicloSeleccionado }) {
     : ''
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-4 py-4">
+    <div className="max-w-app mx-auto px-3 sm:px-6 2xl:px-8 py-4">
       {/* Header */}
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>

@@ -5,6 +5,9 @@ export default {
     "./src/**/*.{js,jsx,ts,tsx}",
   ],
   theme: {
-    extend: {},
+    extend: {
+      // Ancho máximo del contenido: aprovecha pantallas anchas sin estirarse infinito
+      maxWidth: { app: '1800px' },
+    },
   },
 }

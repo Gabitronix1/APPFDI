@@ -4,12 +4,13 @@ import { supabase } from '../lib/supabase'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import {
   CheckCircle2, Clock, AlertCircle, ListChecks, TrendingUp,
-  RefreshCw, Sparkles, CalendarClock, ChevronLeft, ChevronRight, Lock
+  RefreshCw, Sparkles, CalendarClock, ChevronLeft, ChevronRight, Lock, Users
 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import TaskModal from '../components/TaskModal'
 import DetalleTareaPanel from '../components/DetalleTareaPanel'
 import PlanificadorBloques from '../components/PlanificadorBloques'
+import { useEquipo } from '../hooks/useEquipo'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 
 const MESES = [
@@ -177,17 +178,13 @@ export default function DetalleIntegrante({ cicloSeleccionado: cicloExterno }) {
   const { nombre }    = useParams()
   const navigate      = useNavigate()
   const queryClient   = useQueryClient()
+  const location      = useLocation()
   const nombreDecoded = decodeURIComponent(nombre)
   const { profile }   = useAuth()
   const esJefe        = ['admin', 'subgerente', 'gerente'].includes(profile?.rol)
 
   const [tareaActiva,      setTareaActiva]      = useState(null)
   const [tareaDetalle,     setTareaDetalle]      = useState(null)
-
-  const ciclo          = cicloExterno
-  const esCicloCerrado = ciclo?.estado === 'cerrado'
-  const tituloCiclo    = ciclo ? nombreCiclo(ciclo.mes, ciclo.anio)  : ''
-  const tituloCierre   = ciclo ? nombreCierre(ciclo.mes, ciclo.anio) : ''
 
   const { data: perfil } = useQuery({
     queryKey: ['perfil-integrante', nombreDecoded],
@@ -200,6 +197,53 @@ export default function DetalleIntegrante({ cicloSeleccionado: cicloExterno }) {
       return data
     }
   })
+
+  // El ciclo seleccionado puede ser de otro depto (p. ej. gerencia): usar el
+  // ciclo del mismo mes del depto de la persona, que es donde están sus tareas.
+  const deptoPersona = perfil?.departamento
+  const { data: cicloDepto } = useQuery({
+    queryKey: ['ciclo-depto-mes', deptoPersona, cicloExterno?.mes, cicloExterno?.anio],
+    enabled: !!deptoPersona && !!cicloExterno?.mes && cicloExterno?.departamento !== deptoPersona,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('monthly_cycles')
+        .select('*')
+        .eq('departamento', deptoPersona)
+        .eq('mes', cicloExterno.mes)
+        .eq('anio', cicloExterno.anio)
+        .maybeSingle()
+      return data ?? null
+    }
+  })
+
+  const ciclo          = (cicloExterno?.departamento !== deptoPersona && cicloDepto) || cicloExterno
+  const esCicloCerrado = ciclo?.estado === 'cerrado'
+  const tituloCiclo    = ciclo ? nombreCiclo(ciclo.mes, ciclo.anio)  : ''
+  const tituloCierre   = ciclo ? nombreCierre(ciclo.mes, ciclo.anio) : ''
+
+  // Equipo del depto de la persona → saltar rápido entre agendas (jefaturas)
+  const { data: equipo = [] } = useEquipo(esJefe ? (deptoPersona ?? profile?.departamento) : null)
+  const idxActual = equipo.findIndex(u => u.nombre === nombreDecoded)
+  function irA(nombreDestino) {
+    if (!nombreDestino || nombreDestino === nombreDecoded) return
+    navigate(`/integrante/${encodeURIComponent(nombreDestino)}`, { replace: true, state: location.state })
+  }
+  function saltar(paso) {
+    if (equipo.length < 2) return
+    const i = idxActual === -1 ? 0 : (idxActual + paso + equipo.length) % equipo.length
+    irA(equipo[i].nombre)
+  }
+
+  const puedeEditarAgenda = esJefe || profile?.nombre === nombreDecoded
+  const crearTarea = useMemo(
+    () => (puedeEditarAgenda && ciclo ? { ciclo, departamento: deptoPersona ?? ciclo.departamento } : null),
+    [puedeEditarAgenda, ciclo, deptoPersona]
+  )
+  const responsableAgenda = useMemo(
+    () => (perfil ? { id: perfil.id, nombre: perfil.nombre } : { nombre: nombreDecoded }),
+    [perfil, nombreDecoded]
+  )
 
   const { data: tareas = [], isLoading } = useQuery({
     queryKey: ['tareas-integrante', nombreDecoded, ciclo?.id],
@@ -289,10 +333,10 @@ export default function DetalleIntegrante({ cicloSeleccionado: cicloExterno }) {
   const iniciales  = nombreDecoded.split(' ').map(n => n.charAt(0)).join('').slice(0, 2).toUpperCase()
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
+    <div className="max-w-app mx-auto px-4 sm:px-6 2xl:px-8 py-8">
 
       {/* Header */}
-      <div className="flex items-center gap-3 mb-8">
+      <div className="flex items-center gap-3 mb-6">
         <button
           onClick={() => navigate(-1)}
           className="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition"
@@ -310,7 +354,51 @@ export default function DetalleIntegrante({ cicloSeleccionado: cicloExterno }) {
             {perfil?.cargo ?? '—'} · {perfil?.departamento ?? '—'}
           </p>
         </div>
+
+        {esJefe && equipo.length > 1 && (
+          <div className="flex items-center gap-1 bg-gray-900 border border-gray-800 rounded-xl p-1 shrink-0">
+            <button onClick={() => saltar(-1)} title="Persona anterior"
+              className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <span className="text-xs text-gray-500 tabular-nums px-1">
+              {idxActual === -1 ? '—' : idxActual + 1}/{equipo.length}
+            </span>
+            <button onClick={() => saltar(1)} title="Persona siguiente"
+              className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition">
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
       </div>
+
+      {/* Selector rápido de agendas del equipo (jefaturas) */}
+      {esJefe && equipo.length > 1 && (
+        <div className="flex items-center gap-2 mb-6 bg-gray-900 border border-gray-800 rounded-2xl px-3 py-2">
+          <span className="flex items-center gap-1.5 text-xs text-gray-500 shrink-0 pl-1">
+            <Users className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Agendas</span>
+          </span>
+          <div className="flex items-center gap-1.5 overflow-x-auto scroll-dark py-0.5">
+            {equipo.map(u => {
+              const activo = u.nombre === nombreDecoded
+              const ini = u.nombre.split(' ').map(n => n.charAt(0)).join('').slice(0, 2).toUpperCase()
+              return (
+                <button key={u.id} onClick={() => irA(u.nombre)}
+                  title={`${u.nombre}${u.cargo ? ` · ${u.cargo}` : ''}`}
+                  className={`flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full text-xs whitespace-nowrap transition
+                    ${activo ? 'bg-blue-900/70 text-white ring-1 ring-blue-500' : 'bg-gray-800 text-gray-300 hover:bg-gray-700 hover:text-white'}`}>
+                  <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold
+                    ${activo ? 'bg-blue-600 text-white' : 'bg-blue-950 text-blue-300'}`}>
+                    {ini}
+                  </span>
+                  {u.nombre.split(' ')[0]} {u.nombre.split(' ')[1] ?? ''}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Resumen del ciclo */}
       <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 mb-6">
@@ -359,12 +447,14 @@ export default function DetalleIntegrante({ cicloSeleccionado: cicloExterno }) {
       </div>
 
       {/* Calendario por bloques horarios + disponibilidad */}
-      {tareas.length > 0 && (
+      {(tareas.length > 0 || crearTarea?.ciclo?.estado === 'activo') && (
         <div className="mb-6">
           <PlanificadorBloques
             tareas={tareas}
             soloMia={true}
-            puedeEditar={esJefe || profile?.nombre === nombreDecoded}
+            puedeEditar={puedeEditarAgenda}
+            crearTarea={crearTarea}
+            responsable={responsableAgenda}
             titulo={`Calendario y disponibilidad de ${nombreDecoded.split(' ')[0]}`}
             onClickTarea={t => handleClickTarea(t,
               ['completada', 'completada_con_atraso', 'no_completada'].includes(t.estado))}
@@ -379,8 +469,11 @@ export default function DetalleIntegrante({ cicloSeleccionado: cicloExterno }) {
         </div>
       ) : tareas.length === 0 ? (
         <div className="text-center py-16 text-gray-500">Sin tareas para este ciclo</div>
-      ) : (
-        <div className="space-y-4 mb-6">
+      ) : null}
+
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+      {!isLoading && tareas.length > 0 && (
+        <div className="space-y-4 min-w-0">
           <GrupoTareas
             titulo={tituloCierre}
             icono={<RefreshCw className="w-4 h-4" />}
@@ -408,9 +501,10 @@ export default function DetalleIntegrante({ cicloSeleccionado: cicloExterno }) {
         </div>
       )}
 
+      <div className="space-y-6 min-w-0">
       {/* Mi % de calidad */}
       {tareasConDato.length > 0 && (
-        <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 mb-6">
+        <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6">
           <div className="flex items-center gap-2 mb-5">
             <TrendingUp className="w-5 h-5 text-yellow-400" />
             <h2 className="text-white font-semibold">Detalle de calidad</h2>
@@ -502,6 +596,8 @@ export default function DetalleIntegrante({ cicloSeleccionado: cicloExterno }) {
           </ResponsiveContainer>
         </div>
       )}
+      </div>
+      </div>
 
       {/* Modales */}
       {tareaActiva && (

@@ -168,7 +168,7 @@ export default function DashboardGerente() {
   const tituloCiclo = ciclo ? nombreCiclo(ciclo.mes, ciclo.anio) : ''
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
+    <div className="max-w-app mx-auto px-4 sm:px-6 2xl:px-8 py-8">
 
       {/* Header */}
       <div className="flex items-start justify-between mb-8">
@@ -313,7 +313,7 @@ export default function DashboardGerente() {
           <div className="w-8 h-8 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4">
           {Object.entries(deptos).map(([depto, miembros]) => {
             const m    = metricasDepto(depto)
             const jefe = miembros.find(u => u.rol === 'admin')

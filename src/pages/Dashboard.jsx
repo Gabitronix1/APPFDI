@@ -13,6 +13,7 @@ import DetalleTareaPanel from '../components/DetalleTareaPanel'
 import CalendarioTareas from '../components/CalendarioTareas'
 import PlanificadorBloques from '../components/PlanificadorBloques'
 import PanelRendimiento from '../components/PanelRendimiento'
+import { useEquipo } from '../hooks/useEquipo'
 
 const MESES = [
   'Enero','Febrero','Marzo','Abril','Mayo','Junio',
@@ -270,6 +271,13 @@ function FilaMetricas({ tareasCierre, tareasRecurrentes, tareasPuntuales,
 function DashboardAdmin({ tareas, tituloCiclo, cicloSeleccionado, isLoading, profile, esCicloCerrado, impactosDep = {} }) {
   const navigate    = useNavigate()
   const queryClient = useQueryClient()
+  const { data: equipo = [] } = useEquipo(profile?.departamento)
+  const crearTarea  = useMemo(
+    () => ({ ciclo: cicloSeleccionado, departamento: profile?.departamento }),
+    [cicloSeleccionado, profile?.departamento]
+  )
+  const verIntegrante = nombre =>
+    navigate(`/integrante/${encodeURIComponent(nombre)}`, { state: { cicloId: cicloSeleccionado?.id } })
   const [modalBloque,        setModalBloque]        = useState(null)
   const [filtroModalUsuario, setFiltroModalUsuario] = useState('todos')
   const [tareaDetalle,       setTareaDetalle]       = useState(null)
@@ -388,12 +396,15 @@ function DashboardAdmin({ tareas, tituloCiclo, cicloSeleccionado, isLoading, pro
       />
 
       {/* ── CALENDARIO + EQUIPO ───────────────────────────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <CalendarioTareas
-          tareas={tareas}
-          onClickTarea={handleClickTarea}
-          soloMia={false}
-        />
+      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5">
+        <div className="xl:col-span-2 min-w-0">
+          <CalendarioTareas
+            tareas={tareas}
+            onClickTarea={handleClickTarea}
+            soloMia={false}
+            crearTarea={crearTarea}
+          />
+        </div>
 
         <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden">
           <div className="flex items-center gap-2 px-5 py-4 border-b border-gray-800">
@@ -417,7 +428,7 @@ function DashboardAdmin({ tareas, tituloCiclo, cicloSeleccionado, isLoading, pro
                   : null
                 return (
                   <div key={nombre}
-                    onClick={() => navigate(`/integrante/${encodeURIComponent(nombre)}`, { state: { cicloId: cicloSeleccionado?.id } })}
+                    onClick={() => verIntegrante(nombre)}
                     className="flex items-center gap-3 px-5 py-3 hover:bg-gray-800/40 cursor-pointer transition group"
                   >
                     <div className="w-8 h-8 rounded-full bg-blue-900 flex items-center justify-center shrink-0">
@@ -458,6 +469,9 @@ function DashboardAdmin({ tareas, tituloCiclo, cicloSeleccionado, isLoading, pro
         onClickTarea={handleClickTarea}
         puedeEditar={true}
         titulo="Bloques horarios del equipo"
+        crearTarea={crearTarea}
+        equipo={equipo}
+        onVerIntegrante={verIntegrante}
       />
 
       {/* ── PANEL DE RENDIMIENTO ──────────────────────────────── */}
@@ -627,8 +641,13 @@ function GrupoTareasUsuario({ titulo, icono, iconoColor, tareas, onClickTarea, d
 }
 
 // ─── DASHBOARD USUARIO ────────────────────────────────────────────────────────
-function DashboardUsuario({ tareas, profile, tituloCiclo, isLoading, onClickTarea, impactosDep = {} }) {
+function DashboardUsuario({ tareas, profile, ciclo, tituloCiclo, isLoading, onClickTarea, impactosDep = {} }) {
   const [tareaDetalle, setTareaDetalle] = useState(null)
+  const crearTarea  = useMemo(
+    () => ({ ciclo, departamento: profile?.departamento }),
+    [ciclo, profile?.departamento]
+  )
+  const yo = useMemo(() => ({ id: profile?.id, nombre: profile?.nombre }), [profile?.id, profile?.nombre])
 
   const hoy = new Date(); hoy.setHours(0,0,0,0)
   const esDebida = t => {
@@ -683,6 +702,7 @@ function DashboardUsuario({ tareas, profile, tituloCiclo, isLoading, onClickTare
   return (
     <div className="space-y-5">
 
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5 items-start">
       {/* ── RESUMEN COMPACTO ──────────────────────────────────── */}
       <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
         <div className="flex justify-between items-start mb-3">
@@ -735,11 +755,16 @@ function DashboardUsuario({ tareas, profile, tituloCiclo, isLoading, onClickTare
       </div>
 
       {/* ── CALENDARIO ────────────────────────────────────────── */}
-      <CalendarioTareas
-        tareas={misTareas}
-        onClickTarea={onClickTarea}
-        soloMia={true}
-      />
+      <div className="xl:col-span-2 min-w-0">
+        <CalendarioTareas
+          tareas={misTareas}
+          onClickTarea={onClickTarea}
+          soloMia={true}
+          crearTarea={crearTarea}
+          responsable={yo}
+        />
+      </div>
+      </div>
 
       {/* ── MIS BLOQUES HORARIOS + INDICADORES ────────────────── */}
       <PlanificadorBloques
@@ -748,8 +773,11 @@ function DashboardUsuario({ tareas, profile, tituloCiclo, isLoading, onClickTare
         soloMia={true}
         puedeEditar={true}
         titulo="Mi calendario por bloques"
+        crearTarea={crearTarea}
+        responsable={yo}
       />
 
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
       {/* ── MIS TAREAS PENDIENTES ─────────────────────────────── */}
       <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
         <div className="flex items-center gap-2 mb-4">
@@ -783,6 +811,7 @@ function DashboardUsuario({ tareas, profile, tituloCiclo, isLoading, onClickTare
         )}
       </div>
 
+      <div className="space-y-5 min-w-0">
       {/* ── MI % DE CALIDAD ───────────────────────────────────── */}
       {miPromedioCalidad !== null && (
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
@@ -840,6 +869,8 @@ function DashboardUsuario({ tareas, profile, tituloCiclo, isLoading, onClickTare
             style={{ width: `${pctEquipo}%` }} />
         </div>
         <p className="text-xs text-gray-600 mt-1.5">{completadasEquipo} de {totalEquipo} tareas terminadas</p>
+      </div>
+      </div>
       </div>
 
       {tareaDetalle && <DetalleTareaPanel tarea={tareaDetalle} onClose={() => setTareaDetalle(null)} />}
@@ -968,7 +999,7 @@ export default function Dashboard({ cicloSeleccionado }) {
   const mostrarVistaAdmin = esAdmin && esDeptoPropio
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
+    <div className="max-w-app mx-auto px-4 sm:px-6 2xl:px-8 py-8">
       <div className="flex items-start justify-between mb-6">
         <div>
           <div className="flex items-center gap-3 mb-1">
@@ -1022,6 +1053,7 @@ export default function Dashboard({ cicloSeleccionado }) {
           ) : (
             <DashboardUsuario
               tareas={tareas} profile={{ ...profile, departamento: deptoEfectivo }}
+              ciclo={cicloEfectivo}
               tituloCiclo={tituloCiclo} isLoading={isLoading}
               onClickTarea={setTareaActiva}
               impactosDep={impactosDep}

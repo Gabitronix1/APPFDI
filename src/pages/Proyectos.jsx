@@ -689,7 +689,7 @@ export default function Proyectos({ departamentoSubgerente }) {
   const nombreDepto = deptoEfectivo ?? 'Proyectos'
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
+    <div className="max-w-app mx-auto px-4 sm:px-6 2xl:px-8 py-8">
 
       {/* ── HEADER ──────────────────────────────────────────────── */}
       <div className="flex items-center justify-between mb-8">

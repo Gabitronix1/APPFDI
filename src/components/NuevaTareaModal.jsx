@@ -65,7 +65,10 @@ function fechaStr(fecha) {
   return `${fecha.getFullYear()}-${String(fecha.getMonth()+1).padStart(2,'0')}-${String(fecha.getDate()).padStart(2,'0')}`
 }
 
-export default function NuevaTareaModal({ cicloSeleccionado, onClose, onCreada, departamentoForzado }) {
+// inicial (opcional): valores para prellenar el formulario, p. ej. al crear
+// la tarea desde un bloque del calendario.
+//   { fecha: 'YYYY-MM-DD', hora_inicio: 'HH:MM', responsable_id, responsable_nombre }
+export default function NuevaTareaModal({ cicloSeleccionado, onClose, onCreada, departamentoForzado, inicial = null }) {
   const { user, profile, esSubgerente, deptosAsignados } = useAuth()
 
   const deptoActivo     = departamentoForzado ?? profile?.departamento
@@ -83,14 +86,14 @@ export default function NuevaTareaModal({ cicloSeleccionado, onClose, onCreada, 
     dia_quincena_1:        1,
     dia_quincena_2:        16,
     condicion:             'dia_real',
-    fecha_inicio:          '',
-    fecha_termino:         '',
-    responsable_id:        esUsuario ? user.id : '',
+    fecha_inicio:          inicial?.fecha ?? '',
+    fecha_termino:         inicial?.fecha ?? '',
+    responsable_id:        esUsuario ? user.id : (inicial?.responsable_id ?? ''),
     observaciones:         '',
     dia_habil_fijo:        false,
     dia_habil_num:         '',
     duracion_estimada_min: 60,
-    hora_inicio:           '',
+    hora_inicio:           inicial?.hora_inicio ?? '',
   })
   const [loading, setLoading] = useState(false)
   const [error, setError]     = useState('')
@@ -121,6 +124,13 @@ export default function NuevaTareaModal({ cicloSeleccionado, onClose, onCreada, 
       return data ?? []
     }
   })
+
+  // Si se abrió desde la agenda de una persona, preseleccionarla como responsable
+  useEffect(() => {
+    if (esUsuario || form.responsable_id || !inicial?.responsable_nombre) return
+    const u = usuarios.find(x => x.nombre === inicial.responsable_nombre)
+    if (u) setForm(prev => ({ ...prev, responsable_id: u.id }))
+  }, [usuarios, inicial?.responsable_nombre])
 
   const { data: departamentosDisponibles = [] } = useQuery({
     queryKey: ['departamentos-deps'],
@@ -490,6 +500,13 @@ export default function NuevaTareaModal({ cicloSeleccionado, onClose, onCreada, 
           <div>
             <h2 className="text-white font-semibold text-lg">Nueva tarea</h2>
             <p className="text-gray-400 text-sm">{nombreMesCiclo}</p>
+            {inicial?.fecha && (
+              <p className="text-xs text-green-400 mt-0.5 flex items-center gap-1">
+                <Clock className="w-3 h-3" />
+                Desde el calendario · {inicial.fecha}{inicial.hora_inicio ? ` · ${inicial.hora_inicio}` : ''}
+                {inicial.responsable_nombre ? ` · ${inicial.responsable_nombre}` : ''}
+              </p>
+            )}
           </div>
           <button onClick={onClose} className="text-gray-500 hover:text-white transition">
             <X className="w-5 h-5" />
@@ -504,7 +521,7 @@ export default function NuevaTareaModal({ cicloSeleccionado, onClose, onCreada, 
               Nombre de la tarea <span className="text-red-400">*</span>
             </label>
             <input
-              name="nombre_tarea" type="text" value={form.nombre_tarea}
+              name="nombre_tarea" type="text" value={form.nombre_tarea} autoFocus={!!inicial}
               onChange={handleChange}
               placeholder="Ej: Revisión de contratos pendientes"
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2.5
