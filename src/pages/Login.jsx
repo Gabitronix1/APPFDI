@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import logo from '../assets/logo_fdi.png'
 
 export default function Login() {
-  const { signIn }   = useAuth()
+  const { signIn, avisoAcceso } = useAuth()
   const navigate     = useNavigate()
   const location     = useLocation()
   const mensajeExito = location.state?.mensaje
@@ -96,7 +96,7 @@ export default function Login() {
             />
           </div>
 
-          {error && <p className="text-red-400 text-sm mb-4">{error}</p>}
+          {(avisoAcceso || error) && <p className="text-red-400 text-sm mb-4">{avisoAcceso || error}</p>}
 
           <button
             type="submit"

@@ -587,13 +587,15 @@ export default function EditarTareaModal({ tarea, onClose, cicloId }) {
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="text-sm text-gray-400">Área</label>
-              <button
-                type="button"
-                onClick={() => setNuevaArea(v => !v)}
-                className="text-xs text-blue-400 hover:text-blue-300 transition"
-              >
-                {nuevaArea ? 'Cancelar' : '+ Nueva área'}
-              </button>
+              {profile?.rol === 'admin' && (
+                <button
+                  type="button"
+                  onClick={() => setNuevaArea(v => !v)}
+                  className="text-xs text-blue-400 hover:text-blue-300 transition"
+                >
+                  {nuevaArea ? 'Cancelar' : '+ Nueva área'}
+                </button>
+              )}
             </div>
             {nuevaArea ? (
               <div className="flex gap-2">
@@ -634,6 +636,8 @@ export default function EditarTareaModal({ tarea, onClose, cicloId }) {
                            px-3 py-2.5 text-sm focus:outline-none focus:border-green-500"
               >
                 <option value="">Seleccionar área...</option>
+                {/* Área archivada o antigua que la tarea ya tenía */}
+                {area && !areas.some(a => a.nombre === area) && <option value={area}>{area}</option>}
                 {areas.map(a => (
                   <option key={a.id} value={a.nombre}>{a.nombre}</option>
                 ))}

@@ -533,13 +533,15 @@ export default function NuevaTareaModal({ cicloSeleccionado, onClose, onCreada, 
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="text-sm text-gray-400">Área</label>
-              <button
-                type="button"
-                onClick={() => setNuevaArea(v => !v)}
-                className="text-xs text-blue-400 hover:text-blue-300 transition"
-              >
-                {nuevaArea ? 'Cancelar' : '+ Nueva área'}
-              </button>
+              {profile?.rol === 'admin' && (
+                <button
+                  type="button"
+                  onClick={() => setNuevaArea(v => !v)}
+                  className="text-xs text-blue-400 hover:text-blue-300 transition"
+                >
+                  {nuevaArea ? 'Cancelar' : '+ Nueva área'}
+                </button>
+              )}
             </div>
             {nuevaArea ? (
               <div className="flex gap-2">

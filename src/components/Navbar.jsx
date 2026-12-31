@@ -2,7 +2,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import {
   LayoutDashboard, ListChecks, LogOut, FolderKanban,
-  HelpCircle, Bell, Lock, AlertTriangle, GitBranch
+  HelpCircle, Bell, Lock, AlertTriangle, GitBranch, Settings2
 } from 'lucide-react'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -49,6 +49,7 @@ export default function Navbar({ cicloSeleccionado, onCambiarCiclo,
     { to: '/tareas',     label: 'Tareas',           icon: ListChecks },
     { to: '/proyectos',  label: 'Plan Operativo',   icon: FolderKanban },
     { to: '/flujos',     label: 'Flujos',           icon: GitBranch },
+    ...(esAdmin ? [{ to: '/administrar', label: 'Administrar', icon: Settings2 }] : []),
   ]
 
   function isActive(to) {
@@ -125,7 +126,7 @@ export default function Navbar({ cicloSeleccionado, onCambiarCiclo,
   return (
     <>
       <nav className="bg-gray-900 border-b border-gray-800 px-3 py-2">
-        <div className="max-w-app mx-auto sm:px-3 2xl:px-5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
+        <div className="max-w-app mx-auto sm:px-3 2xl:px-5 flex flex-wrap items-center justify-between gap-2">
 
           {/* Logo */}
           <div className="items-center gap-2 shrink-0 hidden sm:flex">
@@ -153,7 +154,7 @@ export default function Navbar({ cicloSeleccionado, onCambiarCiclo,
           </div>
 
           {/* Selector mes + botones */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5">
             {/* Selector de depto compacto — solo subgerente con varios deptos */}
             {esSubgerente && deptosAsignados.length > 1 && (
               <select

@@ -13,6 +13,7 @@ import DashboardSubgerente from './pages/DashboardSubgerente'
 import DetalleDepto from './pages/DetalleDepto'
 import DetalleIntegrante from './pages/DetalleIntegrante'
 import Flujos from './pages/Flujos'
+import Administrar from './pages/Administrar'
 
 function PrivateRoute({ children }) {
   const { user, loading } = useAuth()
@@ -157,6 +158,13 @@ function AppInner() {
         <Route path="/flujos" element={
           <PrivateRoute>
             <Flujos cicloSeleccionado={cicloSeleccionado} />
+          </PrivateRoute>
+        } />
+
+        {/* Solo jefes de departamento. Mientras carga el perfil no redirige. */}
+        <Route path="/administrar" element={
+          <PrivateRoute>
+            {!profile ? null : profile.rol === 'admin' ? <Administrar /> : <Navigate to="/" replace />}
           </PrivateRoute>
         } />
 
