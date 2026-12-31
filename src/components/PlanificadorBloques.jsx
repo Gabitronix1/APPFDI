@@ -2,14 +2,16 @@ import { useState, useMemo, useRef, useEffect } from 'react'
 import {
   ChevronLeft, ChevronRight, Pencil, Check, X, Wand2, Clock, CalendarRange,
   RefreshCw, CalendarClock, Sparkles, AlertTriangle, Trash2, ExternalLink, Database,
-  Plus, Users, UserRound,
+  Plus, Users, UserRound, Move,
 } from 'lucide-react'
 import { useBloquesHorarios, useGuardarBloques } from '../hooks/useBloquesHorarios'
 import IndicadoresCarga from './IndicadoresCarga'
 import CrearTareaRapida, { puedeCrearEn } from './CrearTareaRapida'
+import MenuBloque from './MenuBloque'
+import DetalleTareaPanel from './DetalleTareaPanel'
 import {
   JORNADA_INICIO_MIN, JORNADA_FIN_MIN, SNAP_MIN, DIAS_CORTOS, MESES_ES,
-  fechaStr, parseFecha, lunesDe, sumarDias, minAHora, formatDur,
+  fechaStr, parseFecha, fechaCorta, lunesDe, sumarDias, minAHora, formatDur,
   duracionDe, fechaBloque, inicioBloque, tieneHorario, layoutCarriles,
   hayConflicto, proponerAutoasignacion, esHabil, tipoDe, colorCarga, JORNADA_MIN,
 } from '../lib/bloquesHorarios'
@@ -43,10 +45,10 @@ function semanaInicial(tareas) {
 }
 
 // ── Editor de un bloque (modal) ──────────────────────────────────────────────
-function EditorBloque({ tarea, aplicarSerieDefault, onGuardar, onCerrar, onVerTarea, guardando }) {
+function EditorBloque({ tarea, titulo = 'Bloque horario', horaSugerida = '', aplicarSerieDefault, onGuardar, onCerrar, onVerTarea, guardando }) {
   const dur0 = duracionDe(tarea)
   const [fecha, setFecha] = useState(fechaBloque(tarea) ?? '')
-  const [hora, setHora]   = useState(tarea.hora_inicio ? tarea.hora_inicio.slice(0, 5) : '09:00')
+  const [hora, setHora]   = useState(tarea.hora_inicio ? tarea.hora_inicio.slice(0, 5) : horaSugerida)
   const [horas, setHoras] = useState(Math.floor(dur0 / 60))
   const [mins, setMins]   = useState(dur0 % 60)
   const esRepetible = !!(tarea.serie_id || tarea.template_id)
@@ -57,7 +59,9 @@ function EditorBloque({ tarea, aplicarSerieDefault, onGuardar, onCerrar, onVerTa
 
   function guardar(quitar = false) {
     const cambio = { tarea, aplicarSerie }
-    cambio.hora_inicio = quitar ? null : hora
+    // Sin hora: el bloque cambia de día y sigue (o queda) en "sin hora"
+    cambio.hora_inicio = quitar ? null : (hora || null)
+    if (!hora && !tieneHorario(tarea)) { delete cambio.hora_inicio; cambio.aplicarSerie = false }
     if (!quitar) {
       cambio.fecha_programada = fecha && fecha !== tarea.fecha_termino ? fecha : null
       if (duracion > 0 && duracion !== dur0) cambio.duracion = duracion
@@ -70,10 +74,10 @@ function EditorBloque({ tarea, aplicarSerieDefault, onGuardar, onCerrar, onVerTa
       <div className="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-sm p-5" onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 mb-4">
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-wide text-gray-500">Bloque horario</p>
+            <p className="text-[11px] uppercase tracking-wide text-gray-500">{titulo}</p>
             <h3 className="text-white font-semibold leading-snug">{tarea.nombre_tarea}</h3>
             <p className="text-xs text-gray-500 mt-0.5">
-              {tarea.responsable_nombre} · vence {tarea.fecha_termino}
+              {tarea.responsable_nombre} · vence {fechaCorta(tarea.fecha_termino)}
             </p>
           </div>
           <button onClick={onCerrar} className="text-gray-500 hover:text-white p-1"><X className="w-5 h-5" /></button>
@@ -86,7 +90,7 @@ function EditorBloque({ tarea, aplicarSerieDefault, onGuardar, onCerrar, onVerTa
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-sm text-white [color-scheme:dark]" />
           </label>
           <label className="text-xs text-gray-400 space-y-1">
-            <span>Hora de inicio</span>
+            <span>Hora de inicio{!hora && <span className="text-gray-600"> (opcional)</span>}</span>
             <input type="time" step={SNAP_MIN * 60} value={hora} onChange={e => setHora(e.target.value)}
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-sm text-white [color-scheme:dark]" />
           </label>
@@ -113,7 +117,7 @@ function EditorBloque({ tarea, aplicarSerieDefault, onGuardar, onCerrar, onVerTa
 
         {fueraDePlazo && (
           <p className="flex items-center gap-1.5 text-xs text-amber-400 bg-amber-950/40 rounded-lg px-2 py-1.5 mb-3">
-            <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> El día elegido es posterior al vencimiento.
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> Queda después de la fecha límite ({fechaCorta(tarea.fecha_termino)}). El plazo no cambia.
           </p>
         )}
 
@@ -144,7 +148,7 @@ function EditorBloque({ tarea, aplicarSerieDefault, onGuardar, onCerrar, onVerTa
               <ExternalLink className="w-3.5 h-3.5" /> Ver tarea
             </button>
           )}
-          <button type="button" onClick={() => guardar(false)} disabled={guardando || !hora || duracion <= 0 || !fecha}
+          <button type="button" onClick={() => guardar(false)} disabled={guardando || duracion <= 0 || !fecha}
             className="ml-auto bg-green-600 hover:bg-green-500 disabled:opacity-40 text-white text-sm font-medium px-4 py-2 rounded-lg transition">
             {guardando ? 'Guardando…' : 'Guardar'}
           </button>
@@ -155,7 +159,7 @@ function EditorBloque({ tarea, aplicarSerieDefault, onGuardar, onCerrar, onVerTa
 }
 
 // ── Bloque en la grilla ──────────────────────────────────────────────────────
-function Bloque({ item, rangoIni, mostrarResponsable, editando, conflicto, onClick, onDragStart }) {
+function Bloque({ item, rangoIni, mostrarResponsable, arrastrable, conflicto, onClick, onDragStart, onDragEnd }) {
   const { tarea, inicio, carril, carriles } = item
   const dur   = duracionDe(tarea)
   const tipo  = tipoDe(tarea)
@@ -168,15 +172,16 @@ function Bloque({ item, rangoIni, mostrarResponsable, editando, conflicto, onCli
 
   return (
     <div
-      draggable={editando}
+      draggable={arrastrable}
       onDragStart={e => onDragStart(e, tarea)}
-      onClick={e => { e.stopPropagation(); onClick(tarea) }}
+      onDragEnd={onDragEnd}
+      onClick={e => { e.stopPropagation(); onClick(tarea, e) }}
       title={`${tarea.nombre_tarea}\n${minAHora(inicio)}–${minAHora(inicio + dur)} · ${formatDur(dur)}${tarea.responsable_nombre ? `\n${tarea.responsable_nombre}` : ''}`}
       className={`absolute rounded-md border-l-4 ${est.borde} ${est.bg} px-1.5 py-0.5 overflow-hidden
         text-[11px] leading-tight shadow-sm transition
         ${terminada ? 'opacity-50' : ''}
         ${conflicto ? 'ring-1 ring-red-500' : ''}
-        ${editando ? 'cursor-grab active:cursor-grabbing hover:ring-1 hover:ring-white/40' : 'cursor-pointer hover:brightness-125'}`}
+        ${arrastrable ? 'cursor-grab active:cursor-grabbing hover:ring-1 hover:ring-white/40' : 'cursor-pointer hover:brightness-125'}`}
       style={{
         top: (inicio - rangoIni) * PX_MIN + 1,
         height: alto,
@@ -209,13 +214,14 @@ function Bloque({ item, rangoIni, mostrarResponsable, editando, conflicto, onCli
 }
 
 // ── Chip "sin horario" ───────────────────────────────────────────────────────
-function ChipSinHorario({ tarea, mostrarResponsable, editando, onClick, onDragStart }) {
+function ChipSinHorario({ tarea, mostrarResponsable, editando, puedeArrastrar, onClick, onDragStart, onDragEnd }) {
   const est = ESTILO_TIPO[tipoDe(tarea)]
   return (
     <div
-      draggable={editando}
+      draggable={puedeArrastrar(tarea)}
       onDragStart={e => onDragStart(e, tarea)}
-      onClick={() => onClick(tarea)}
+      onDragEnd={onDragEnd}
+      onClick={e => onClick(tarea, e)}
       title={`${tarea.nombre_tarea} · ${formatDur(duracionDe(tarea))}`}
       className={`flex items-center gap-1 rounded border-l-2 ${est.borde} bg-gray-800/80 px-1 py-0.5 text-[10px]
         ${TERMINADA.includes(tarea.estado) ? 'opacity-50' : ''}
@@ -231,8 +237,9 @@ function ChipSinHorario({ tarea, mostrarResponsable, editando, onClick, onDragSt
 // ── COMPONENTE PRINCIPAL ─────────────────────────────────────────────────────
 //   tareas:       tareas del ciclo (de v_tareas_ciclo_activo)
 //   soloMia:      calendario de una sola persona (oculta filtro y tabla de equipo)
-//   puedeEditar:  muestra el botón "Editar bloques"
-//   onClickTarea: abre la tarea (fuera del modo edición)
+//   puedeEditar:  permite mover bloques (arrastrando o desde su menú) y muestra
+//                 el botón "Editar bloques" (series y autoasignación)
+//   onClickTarea: abre la tarea para completarla (o su detalle si ya terminó)
 //   crearTarea:   { ciclo, departamento } → habilita crear tareas haciendo click
 //                 en un hueco de la grilla (sólo ciclos activos)
 //   responsable:  { id, nombre } dueño de la agenda cuando soloMia
@@ -263,16 +270,19 @@ export default function PlanificadorBloques({
   const [aplicarSerie, setAplicarSerie] = useState(true)
   const [editor, setEditor]         = useState(null)
   const [preview, setPreview]       = useState(null)   // { fecha, inicio, dur }
-  const [aviso, setAviso]           = useState(null)   // { tipo, texto }
+  const [menu, setMenu]             = useState(null)   // { tarea, punto } menú del bloque
+  const [detalle, setDetalle]       = useState(null)   // tarea en el panel de detalle
+  const [aviso, setAviso]           = useState(null)   // { tipo, texto, deshacer? }
   const [propuesta, setPropuesta]   = useState(null)   // autoasignación pendiente de confirmar
   const [hueco, setHueco]           = useState(null)   // { fecha, inicio } bajo el mouse
   const [nueva, setNueva]           = useState(null)   // valores iniciales de la tarea a crear
   const arrastre = useRef(null)                         // { tarea, offsetMin }
   const puedeCrear = puedeCrearEn(crearTarea)
+  const puedeMover = puedeEditar && !faltaMigracion
 
   useEffect(() => {
     if (!aviso) return
-    const t = setTimeout(() => setAviso(null), 4000)
+    const t = setTimeout(() => setAviso(null), aviso.deshacer ? 8000 : 4000)
     return () => clearTimeout(t)
   }, [aviso])
 
@@ -388,7 +398,7 @@ export default function PlanificadorBloques({
   }
 
   // ── Guardado ───────────────────────────────────────────────────────────────
-  function guardar(cambios, textoOk) {
+  function guardar(cambios, textoOk, deshacer = null) {
     if (!cambios.length) return
     setLocales(prev => {
       const next = { ...prev }
@@ -402,7 +412,7 @@ export default function PlanificadorBloques({
       return next
     })
     guardarBloques.mutate(cambios, {
-      onSuccess: () => setAviso({ tipo: 'ok', texto: textoOk ?? 'Bloque guardado' }),
+      onSuccess: () => setAviso({ tipo: 'ok', texto: textoOk ?? 'Bloque guardado', deshacer }),
       onError: (err) => {
         setLocales(prev => {
           const next = { ...prev }
@@ -414,9 +424,39 @@ export default function PlanificadorBloques({
     })
   }
 
+  // Mueve un solo bloque y ofrece deshacerlo. Nunca toca la fecha límite.
+  function moverBloque(cambio) {
+    const { tarea } = cambio
+    const fecha = 'fecha_programada' in cambio ? (cambio.fecha_programada ?? tarea.fecha_termino) : fechaBloque(tarea)
+    const hora  = 'hora_inicio' in cambio ? cambio.hora_inicio : tarea.hora_inicio?.slice(0, 5)
+    const tarde = tarea.fecha_termino && fecha > tarea.fecha_termino
+    const original = {
+      tarea,
+      hora_inicio:      tarea.hora_inicio ?? null,
+      fecha_programada: tarea.fecha_programada ?? null,
+      ...(cambio.duracion ? { duracion: duracionDe(tarea) } : {}),
+    }
+    guardar(
+      [{ ...cambio, aplicarSerie: false }],
+      `${tarea.nombre_tarea}: ${fechaCorta(fecha)}${hora ? ` ${hora}` : ', sin hora'}` +
+        (tarde ? `. Ojo: vence el ${fechaCorta(tarea.fecha_termino)}, quedaría atrasada` : ''),
+      () => guardar([original], 'Cambio deshecho')
+    )
+  }
+
   // ── Drag & drop ────────────────────────────────────────────────────────────
+  function puedeArrastrar(tarea) {
+    return editando || (puedeMover && !TERMINADA.includes(tarea.estado))
+  }
+
+  function handleDragEnd() {
+    arrastre.current = null
+    setPreview(null)
+  }
+
   function handleDragStart(e, tarea) {
-    if (!editando) { e.preventDefault(); return }
+    if (!puedeArrastrar(tarea)) { e.preventDefault(); return }
+    setHueco(null)
     let offsetMin = 0
     if (tieneHorario(tarea)) {
       const rect = e.currentTarget.getBoundingClientRect()
@@ -456,11 +496,10 @@ export default function PlanificadorBloques({
     if (fecha !== fechaBloque(tarea)) cambio.fecha_programada = fecha === tarea.fecha_termino ? null : fecha
     if (!cambiaHora && !('fecha_programada' in cambio)) return
     // La hora se replica a la serie sólo si no se cambió de día
-    cambio.aplicarSerie = aplicarSerie && cambiaHora && !('fecha_programada' in cambio) &&
+    cambio.aplicarSerie = editando && aplicarSerie && cambiaHora && !('fecha_programada' in cambio) &&
       !!(tarea.serie_id || tarea.template_id)
-    guardar([cambio], cambio.aplicarSerie
-      ? `${tarea.nombre_tarea}: ${cambio.hora_inicio} aplicado a toda la serie`
-      : `${tarea.nombre_tarea}: ${cambio.hora_inicio}`)
+    if (cambio.aplicarSerie) guardar([cambio], `${tarea.nombre_tarea}: ${cambio.hora_inicio} aplicado a toda la serie`)
+    else moverBloque(cambio)
   }
 
   function handleDropSinHorario(e, fecha) {
@@ -472,12 +511,13 @@ export default function PlanificadorBloques({
     const cambio = { tarea: a.tarea, hora_inicio: null }
     if (fecha && fecha !== fechaBloque(a.tarea)) cambio.fecha_programada = fecha === a.tarea.fecha_termino ? null : fecha
     if (!tieneHorario(a.tarea) && !('fecha_programada' in cambio)) return
-    guardar([cambio], 'Horario quitado')
+    moverBloque(cambio)
   }
 
-  function handleClickBloque(tarea) {
+  function handleClickBloque(tarea, e) {
     if (editando) setEditor(tarea)
-    else onClickTarea?.(tarea)
+    else if (TERMINADA.includes(tarea.estado)) onClickTarea?.(tarea)
+    else setMenu({ tarea, punto: { x: e.clientX, y: e.clientY } })
   }
 
   // ── Autoasignación ─────────────────────────────────────────────────────────
@@ -589,11 +629,21 @@ export default function PlanificadorBloques({
         </div>
       )}
 
-      {puedeCrear && !editando && (
-        <div className="px-5 py-1.5 border-b border-gray-800/60 text-[11px] text-gray-500 flex items-center gap-1.5">
-          <Plus className="w-3 h-3 text-green-500" />
-          Haz click en un hueco del calendario para crear una tarea en ese horario
-          {!soloMia && integrante === 'todos' ? ' (elige una persona arriba para asignársela directo)' : ''}.
+      {(puedeCrear || puedeMover) && !editando && (
+        <div className="px-5 py-1.5 border-b border-gray-800/60 text-[11px] text-gray-500 flex items-center flex-wrap gap-x-4 gap-y-0.5">
+          {puedeMover && (
+            <span className="flex items-center gap-1.5">
+              <Move className="w-3 h-3 text-blue-400 shrink-0" />
+              Haz click en un bloque para completarlo o moverlo, o arrástralo a otro día u hora.
+            </span>
+          )}
+          {puedeCrear && (
+            <span className="flex items-center gap-1.5">
+              <Plus className="w-3 h-3 text-green-500 shrink-0" />
+              Haz click en un hueco para crear una tarea en ese horario
+              {!soloMia && integrante === 'todos' ? ' (elige una persona arriba para asignársela directo)' : ''}.
+            </span>
+          )}
         </div>
       )}
 
@@ -662,11 +712,13 @@ export default function PlanificadorBloques({
                   <div className={`space-y-0.5 min-h-[22px] rounded ${editando ? 'border border-dashed border-gray-700/60 p-0.5' : ''}`}>
                     {visibles.map(t => (
                       <ChipSinHorario key={t.id} tarea={t} mostrarResponsable={mostrarResponsable}
-                        editando={editando} onClick={handleClickBloque} onDragStart={handleDragStart} />
+                        editando={editando} puedeArrastrar={puedeArrastrar}
+                        onClick={handleClickBloque} onDragStart={handleDragStart} onDragEnd={handleDragEnd} />
                     ))}
                     {sinHora.length > MAX_SIN_HORARIO && (
                       <DesplegableSinHorario tareas={sinHora.slice(MAX_SIN_HORARIO)} mostrarResponsable={mostrarResponsable}
-                        editando={editando} onClick={handleClickBloque} onDragStart={handleDragStart} />
+                        editando={editando} puedeArrastrar={puedeArrastrar}
+                        onClick={handleClickBloque} onDragStart={handleDragStart} onDragEnd={handleDragEnd} />
                     )}
                   </div>
                 </div>
@@ -718,9 +770,9 @@ export default function PlanificadorBloques({
 
                     {items.map(it => (
                       <Bloque key={it.tarea.id} item={it} rangoIni={rangoIni}
-                        mostrarResponsable={mostrarResponsable} editando={editando}
+                        mostrarResponsable={mostrarResponsable} arrastrable={puedeArrastrar(it.tarea)}
                         conflicto={hayConflicto(it.tarea, conHora)}
-                        onClick={handleClickBloque} onDragStart={handleDragStart} />
+                        onClick={handleClickBloque} onDragStart={handleDragStart} onDragEnd={handleDragEnd} />
                     ))}
 
                     {hueco?.fecha === f && !preview && (
@@ -791,25 +843,45 @@ export default function PlanificadorBloques({
         <div className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] rounded-xl px-4 py-2.5 text-sm shadow-xl border
           ${aviso.tipo === 'error' ? 'bg-red-950 border-red-800 text-red-200' : 'bg-gray-900 border-gray-700 text-gray-100'}`}>
           {aviso.texto}
+          {aviso.deshacer && (
+            <button onClick={() => { const f = aviso.deshacer; setAviso(null); f() }}
+              className="ml-3 text-green-400 hover:text-green-300 font-medium">Deshacer</button>
+          )}
         </div>
       )}
 
       {editor && (
         <EditorBloque
           tarea={editor}
-          aplicarSerieDefault={aplicarSerie}
+          titulo={editando ? 'Bloque horario' : 'Mover bloque'}
+          horaSugerida={editando ? '09:00' : ''}
+          aplicarSerieDefault={editando && aplicarSerie}
           guardando={guardarBloques.isPending}
           onCerrar={() => setEditor(null)}
           onVerTarea={onClickTarea ? () => { const t = editor; setEditor(null); onClickTarea(t) } : null}
           onGuardar={cambio => {
             const t = cambio.tarea
-            guardar([cambio], cambio.hora_inicio === null
+            if (!cambio.aplicarSerie) moverBloque(cambio)
+            else guardar([cambio], cambio.hora_inicio === null
               ? 'Horario quitado'
               : `${t.nombre_tarea}: ${cambio.hora_inicio}${cambio.aplicarSerie ? ' (toda la serie)' : ''}`)
             setEditor(null)
           }}
         />
       )}
+
+      {menu && (
+        <MenuBloque
+          tarea={menu.tarea}
+          punto={menu.punto}
+          onCerrar={() => setMenu(null)}
+          onCompletar={onClickTarea ? () => { setMenu(null); onClickTarea(menu.tarea) } : null}
+          onMover={puedeMover ? () => { setMenu(null); setEditor(menu.tarea) } : null}
+          onVerDetalle={() => { setMenu(null); setDetalle(menu.tarea) }}
+        />
+      )}
+
+      {detalle && <DetalleTareaPanel tarea={detalle} onClose={() => setDetalle(null)} />}
 
       {nueva && (
         <CrearTareaRapida
