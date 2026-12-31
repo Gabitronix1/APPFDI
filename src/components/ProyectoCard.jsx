@@ -118,7 +118,7 @@ function EntregableRow({ entregable, onActualizar, onEditar, onEliminar, esAdmin
 
   const bgEstado = estado === 'completado'  ? 'bg-green-900/[0.07]'
     : estado === 'en_progreso' ? 'bg-blue-900/[0.07]'
-    : 'bg-white/[0.02]'
+    : 'bg-velo/[0.02]'
 
   async function guardar(nuevoVal) {
     setGuardando(true)
@@ -307,7 +307,7 @@ function EntregableRow({ entregable, onActualizar, onEditar, onEliminar, esAdmin
                 style={{
                   WebkitAppearance: 'none',
                   appearance: 'none',
-                  background: `linear-gradient(to right, #3b82f6 ${pctLocal}%, #374151 ${pctLocal}%)`,
+                  background: `linear-gradient(to right, #3b82f6 ${pctLocal}%, var(--linea) ${pctLocal}%)`,
                   height: '4px',
                   borderRadius: '9999px',
                   outline: 'none',

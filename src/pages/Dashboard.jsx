@@ -13,6 +13,7 @@ import DetalleTareaPanel from '../components/DetalleTareaPanel'
 import CalendarioTareas from '../components/CalendarioTareas'
 import PlanificadorBloques from '../components/PlanificadorBloques'
 import PanelRendimiento from '../components/PanelRendimiento'
+import IndicadoresCumplimiento from '../components/IndicadoresCumplimiento'
 import { useEquipo } from '../hooks/useEquipo'
 
 const MESES = [
@@ -115,158 +116,6 @@ function TareaRow({ tarea, onClick, esCicloCerrado, impactoDep }) {
   )
 }
 
-// ─── BARRA GLOBAL ADMIN ───────────────────────────────────────────────────────
-function BarraGlobalAdmin({ tareas, departamento, tituloCiclo }) {
-  const hoy = new Date(); hoy.setHours(0,0,0,0)
-  // Solo tareas con fecha_termino <= hoy y no bloqueadas
-  const exigibles   = tareas.filter(t => {
-    const bloqueada = t.serie_id && t.fecha_inicio && new Date(t.fecha_inicio + 'T00:00:00') > hoy
-    const debida    = t.fecha_termino && new Date(t.fecha_termino + 'T00:00:00') <= hoy
-    return !bloqueada && debida
-  })
-  const completadas = exigibles.filter(t =>
-    t.estado === 'completada' || t.estado === 'completada_con_atraso').length
-  const total       = exigibles.length
-  const pct         = total ? Math.round((completadas / total) * 100) : 0
-
-  const conCalidad  = exigibles.filter(t => t.porcentaje_cumplimiento !== null)
-  const calidad     = conCalidad.length
-    ? Math.round(conCalidad.reduce((s, t) => s + t.porcentaje_cumplimiento, 0) / conCalidad.length)
-    : null
-
-  const colorPct    = pct === 100 ? 'text-green-400' : pct > 60 ? 'text-amber-400' : 'text-red-400'
-  const colorBarra  = pct === 100 ? 'bg-green-500'   : pct > 60 ? 'bg-amber-500'   : 'bg-red-500'
-  const colorCal    = calidad === null ? '' : calidad >= 90 ? 'text-green-400' : calidad >= 70 ? 'text-amber-400' : 'text-red-400'
-  const borderCard  = pct === 100 ? 'border-green-800' : pct > 60 ? 'border-amber-800' : 'border-red-800'
-  const bgCard      = pct === 100 ? 'bg-green-900/10' : pct > 60 ? 'bg-amber-900/10' : 'bg-red-900/10'
-
-  return (
-    <div className={`${bgCard} border ${borderCard} rounded-2xl px-5 py-3.5 flex items-center gap-5`}>
-      {/* Label depto + ciclo */}
-      <div className="shrink-0 min-w-0">
-        <p className="text-white text-sm font-semibold leading-none">{departamento}</p>
-        <p className="text-gray-500 text-xs mt-0.5">{tituloCiclo}</p>
-      </div>
-
-      <div className="w-px h-8 bg-gray-800 shrink-0" />
-
-      {/* Contador completadas/total */}
-      <div className="shrink-0 text-center">
-        <p className={`text-lg font-bold leading-none ${colorPct}`}>{completadas}
-          <span className="text-gray-600 font-normal text-sm">/{total}</span>
-        </p>
-        <p className="text-xs text-gray-600 mt-0.5">tareas</p>
-      </div>
-
-      {/* Barras — ocupan el espacio restante */}
-      <div className="flex-1 min-w-0 space-y-1.5">
-        {/* Barra cumplimiento */}
-        <div className="flex items-center gap-2">
-          <div className="flex-1 bg-gray-800 rounded-full h-2 overflow-hidden">
-            <div className={`h-2 rounded-full transition-all duration-700 ${colorBarra}`}
-              style={{ width: `${pct}%` }} />
-          </div>
-          <span className={`text-xs font-bold w-9 text-right shrink-0 ${colorPct}`}>{pct}%</span>
-        </div>
-        {/* Barra calidad */}
-        {calidad !== null && (
-          <div className="flex items-center gap-2">
-            <div className="flex-1 bg-gray-800 rounded-full h-1.5 overflow-hidden">
-              <div className="h-1.5 rounded-full transition-all duration-700 bg-yellow-500"
-                style={{ width: `${calidad}%` }} />
-            </div>
-            <span className={`text-xs font-bold w-9 text-right shrink-0 ${colorCal}`}>{calidad}%</span>
-          </div>
-        )}
-        {/* Leyenda */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1">
-            <span className={`w-2 h-1 inline-block rounded ${colorBarra}`} />
-            <span className="text-xs text-gray-600">Cumplimiento</span>
-          </div>
-          {calidad !== null && (
-            <div className="flex items-center gap-1">
-              <span className="w-2 h-1 inline-block rounded bg-yellow-500" />
-              <span className="text-xs text-gray-600">Desempeño</span>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-// ─── FILA COMPACTA DE MÉTRICAS ────────────────────────────────────────────────
-function FilaMetricas({ tareasCierre, tareasRecurrentes, tareasPuntuales,
-  tituloCierre, tituloCiclo, esCicloCerrado, onClickBloque }) {
-
-  const calcStats = (tareas) => {
-    const hoy = new Date(); hoy.setHours(0,0,0,0)
-    // Solo tareas con fecha_termino <= hoy y no bloqueadas
-    const exigibles = tareas.filter(t => {
-      const bloqueada = t.serie_id && t.fecha_inicio && new Date(t.fecha_inicio + 'T00:00:00') > hoy
-      const debida    = t.fecha_termino && new Date(t.fecha_termino + 'T00:00:00') <= hoy
-      return !bloqueada && debida
-    })
-    const completadas = exigibles.filter(t => t.estado === 'completada').length
-    const atraso      = exigibles.filter(t => t.estado === 'completada_con_atraso').length
-    const pendientes  = exigibles.filter(t => t.estado === 'pendiente' || t.estado === 'en_progreso').length
-    const atrasadas   = exigibles.filter(t => t.estado === 'con_atraso' || t.estado === 'no_completada').length
-    const pct         = exigibles.length ? Math.round(((completadas + atraso) / exigibles.length) * 100) : 0
-    const conPct      = exigibles.filter(t => t.porcentaje_cumplimiento !== null)
-    const calidad     = conPct.length ? Math.round(conPct.reduce((s,t) => s + t.porcentaje_cumplimiento, 0) / conPct.length) : null
-    return { completadas, atraso, pendientes, atrasadas, pct, calidad, total: exigibles.length }
-  }
-
-  const bloques = [
-    { id: 'cierre',      titulo: tituloCierre,  tareas: tareasCierre,      icono: <RefreshCw className="w-3.5 h-3.5" />,     color: 'text-blue-400',   border: 'hover:border-blue-700' },
-    { id: 'recurrentes', titulo: 'Recurrentes', tareas: tareasRecurrentes, icono: <CalendarClock className="w-3.5 h-3.5" />, color: 'text-purple-400', border: 'hover:border-purple-700' },
-    { id: 'puntuales',   titulo: 'Puntuales',   tareas: tareasPuntuales,   icono: <Sparkles className="w-3.5 h-3.5" />,      color: 'text-amber-400',  border: 'hover:border-amber-700' },
-  ].filter(b => b.tareas.length > 0)
-
-  return (
-    <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${bloques.length}, 1fr)` }}>
-      {bloques.map(b => {
-        const s = calcStats(b.tareas)
-        const colorPct   = s.pct === 100 ? 'text-green-400' : s.pct > 60 ? 'text-amber-400' : 'text-red-400'
-        const colorBarra = s.pct === 100 ? 'bg-green-500'   : s.pct > 60 ? 'bg-amber-500'   : 'bg-red-500'
-        return (
-          <div key={b.id}
-            onClick={() => onClickBloque(b.id, b.tareas, b.titulo)}
-            className={`bg-gray-900 border border-gray-800 rounded-2xl p-4 cursor-pointer
-              transition ${b.border} hover:bg-gray-800/40`}
-          >
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-1.5">
-                <span className={b.color}>{b.icono}</span>
-                <span className="text-xs font-semibold text-gray-300 truncate">{b.titulo}</span>
-              </div>
-              <span className={`text-lg font-bold ${colorPct}`}>{s.pct}%</span>
-            </div>
-            <div className="space-y-1.5 mb-3">
-              <div className="w-full bg-gray-800 rounded-full h-1.5 overflow-hidden">
-                <div className={`h-1.5 rounded-full transition-all duration-700 ${colorBarra}`}
-                  style={{ width: `${s.pct}%` }} />
-              </div>
-              {s.calidad !== null && (
-                <div className="w-full bg-gray-800 rounded-full h-1 overflow-hidden">
-                  <div className="h-1 rounded-full transition-all duration-700 bg-yellow-500"
-                    style={{ width: `${s.calidad}%` }} />
-                </div>
-              )}
-            </div>
-            <div className="flex items-center justify-between text-xs text-gray-600">
-              <span>{s.completadas + s.atraso}/{s.total}</span>
-              {s.calidad !== null && <span className="text-yellow-600">{s.calidad}% des.</span>}
-              {s.atrasadas > 0 && <span className="text-red-500">{s.atrasadas} ⚠</span>}
-            </div>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
 // ─── DASHBOARD ADMIN ──────────────────────────────────────────────────────────
 function DashboardAdmin({ tareas, tituloCiclo, cicloSeleccionado, isLoading, profile, esCicloCerrado, impactosDep = {} }) {
   const navigate    = useNavigate()
@@ -283,9 +132,6 @@ function DashboardAdmin({ tareas, tituloCiclo, cicloSeleccionado, isLoading, pro
   const [tareaDetalle,       setTareaDetalle]       = useState(null)
   const [tareaActiva,        setTareaActiva]        = useState(null)
 
-  const tareasCierre      = tareas.filter(t => t.tipo === 'cierre')
-  const tareasRecurrentes = tareas.filter(t => t.tipo === 'recurrente_mes')
-  const tareasPuntuales   = tareas.filter(t => t.tipo === 'puntual' || (!t.tipo && !t.template_id))
   const tituloCierre      = cicloSeleccionado ? nombreCierre(cicloSeleccionado.mes, cicloSeleccionado.anio) : '—'
 
   const hoyEquipo = new Date(); hoyEquipo.setHours(0,0,0,0)
@@ -374,22 +220,13 @@ function DashboardAdmin({ tareas, tituloCiclo, cicloSeleccionado, isLoading, pro
   return (
     <div className="space-y-5">
 
-      {/* ── BARRA GLOBAL ──────────────────────────────────────── */}
-      <BarraGlobalAdmin
+      {/* ── INDICADORES ───────────────────────────────────────── */}
+      <IndicadoresCumplimiento
         tareas={tareas}
         departamento={profile?.departamento ?? 'Departamento'}
         tituloCiclo={tituloCiclo}
-      />
-
-      {/* ── FILA COMPACTA DE MÉTRICAS ─────────────────────────── */}
-      <FilaMetricas
-        tareasCierre={tareasCierre}
-        tareasRecurrentes={tareasRecurrentes}
-        tareasPuntuales={tareasPuntuales}
         tituloCierre={tituloCierre}
-        tituloCiclo={tituloCiclo}
-        esCicloCerrado={esCicloCerrado}
-        onClickBloque={(id, tareasBloq, titulo) => {
+        onClickGrupo={(id, tareasBloq, titulo) => {
           setModalBloque({ id, tareas: tareasBloq, titulo })
           setFiltroModalUsuario('todos')
         }}
@@ -445,7 +282,7 @@ function DashboardAdmin({ tareas, tituloCiclo, cicloSeleccionado, isLoading, pro
                       </div>
                       {calidad !== null && (
                         <div className="w-full bg-gray-800 rounded-full h-1 overflow-hidden mt-1">
-                          <div className="h-1 rounded-full transition-all duration-700 bg-yellow-500"
+                          <div className="h-1 rounded-full transition-all duration-700 bg-sky-400"
                             style={{ width: `${calidad}%` }} />
                         </div>
                       )}
@@ -719,7 +556,7 @@ function DashboardUsuario({ tareas, profile, ciclo, tituloCiclo, isLoading, onCl
           </div>
           {miPctCalidad !== null && (
             <div className="w-full bg-gray-800 rounded-full h-1.5 overflow-hidden">
-              <div className="h-1.5 rounded-full transition-all duration-700 bg-yellow-500"
+              <div className="h-1.5 rounded-full transition-all duration-700 bg-sky-400"
                 style={{ width: `${miPctCalidad}%` }} />
             </div>
           )}
@@ -745,8 +582,8 @@ function DashboardUsuario({ tareas, profile, ciclo, tituloCiclo, isLoading, onCl
             </div>
             {miPctCalidad !== null && (
               <div className="flex items-center gap-1.5">
-                <span className="w-2 h-0.5 bg-yellow-500 inline-block rounded" />
-                <span className="text-xs text-gray-600">Desempeño: <span className="text-yellow-400">{miPctCalidad}%</span></span>
+                <span className="w-2 h-0.5 bg-sky-400 inline-block rounded" />
+                <span className="text-xs text-gray-600">Desempeño: <span className="text-sky-400">{miPctCalidad}%</span></span>
               </div>
             )}
           </div>
@@ -1000,7 +837,7 @@ export default function Dashboard({ cicloSeleccionado }) {
 
   return (
     <div className="max-w-app mx-auto px-4 sm:px-6 2xl:px-8 py-8">
-      <div className="flex items-start justify-between mb-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
         <div>
           <div className="flex items-center gap-3 mb-1">
             <div className="w-2 h-8 bg-green-500 rounded-full" />

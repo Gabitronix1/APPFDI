@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate, Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import logo from '../assets/logo_fdi.png'
+import Logo from '../components/Logo'
+import BotonTema from '../components/BotonTema'
 
 export default function Login() {
   const { signIn, avisoAcceso } = useAuth()
@@ -30,13 +31,13 @@ export default function Login() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-950 px-4">
+      <BotonTema className="fixed top-4 right-4" />
       <div className="w-full max-w-md">
 
         {/* Logo y nombre empresa */}
         <div className="flex flex-col items-center mb-8">
           <div className="bg-gray-900 border border-gray-800 rounded-3xl px-8 py-6 mb-5 flex flex-col items-center">
-            <img
-              src={logo}
+            <Logo
               alt="Agrícola y Forestal Doña Isidora"
               className="h-24 w-auto mb-3"
             />

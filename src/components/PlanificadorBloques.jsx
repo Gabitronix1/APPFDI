@@ -95,12 +95,12 @@ function EditorBloque({ tarea, titulo = 'Bloque horario', horaSugerida = '', apl
           <label className="text-xs text-gray-400 space-y-1">
             <span>Día</span>
             <input type="date" value={fecha} onChange={e => setFecha(e.target.value)}
-              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-sm text-white [color-scheme:dark]" />
+              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-sm text-white" />
           </label>
           <label className="text-xs text-gray-400 space-y-1">
             <span>Hora de inicio{!hora && <span className="text-gray-600"> (opcional)</span>}</span>
             <input type="time" step={SNAP_MIN * 60} value={hora} onChange={e => setHora(e.target.value)}
-              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-sm text-white [color-scheme:dark]" />
+              className="w-full bg-gray-800 border border-gray-700 rounded-lg px-2 py-1.5 text-sm text-white" />
           </label>
         </div>
 
@@ -207,7 +207,7 @@ function Bloque({ item, etiqueta, rangoIni, mostrarResponsable, arrastrable, con
         <div className="flex items-center gap-1 text-[10px] text-gray-400 mt-0.5">
           <span className="tabular-nums">{minAHora(inicio)}–{minAHora(inicio + dur)}</span>
           {mostrarResponsable && (
-            <span className="ml-auto font-bold text-gray-300 bg-black/30 rounded px-1">{etiqueta ?? iniciales(tarea.responsable_nombre)}</span>
+            <span className="ml-auto font-bold text-gray-300 bg-gray-900/60 rounded px-1">{etiqueta ?? iniciales(tarea.responsable_nombre)}</span>
           )}
         </div>
       )}

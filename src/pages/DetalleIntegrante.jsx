@@ -412,7 +412,7 @@ export default function DetalleIntegrante({ cicloSeleccionado: cicloExterno }) {
         </div>
         {pctCalidad !== null && (
           <div className="w-full bg-gray-800 rounded-full h-1.5 overflow-hidden mb-2">
-            <div className="h-1.5 rounded-full transition-all duration-700 bg-yellow-500"
+            <div className="h-1.5 rounded-full transition-all duration-700 bg-sky-400"
               style={{ width: `${pctCalidad}%` }} />
           </div>
         )}
@@ -423,8 +423,8 @@ export default function DetalleIntegrante({ cicloSeleccionado: cicloExterno }) {
           </div>
           {pctCalidad !== null && (
             <div className="flex items-center gap-1.5">
-              <span className="w-2 h-0.5 bg-yellow-500 inline-block rounded" />
-              <span className="text-xs text-gray-600">Calidad: <span className="text-yellow-400">{pctCalidad}%</span></span>
+              <span className="w-2 h-0.5 bg-sky-400 inline-block rounded" />
+              <span className="text-xs text-gray-600">Calidad: <span className="text-sky-400">{pctCalidad}%</span></span>
             </div>
           )}
         </div>
@@ -554,14 +554,14 @@ export default function DetalleIntegrante({ cicloSeleccionado: cicloExterno }) {
                 <span className="text-xs text-gray-500">Cumplimiento</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-yellow-500 inline-block" />
+                <span className="w-3 h-0.5 bg-sky-400 inline-block" />
                 <span className="text-xs text-gray-500">Calidad</span>
               </div>
             </div>
           </div>
           <ResponsiveContainer width="100%" height={200}>
             <LineChart data={historial} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--linea)" />
               <XAxis dataKey="mes" tick={{ fill: '#6B7280', fontSize: 9 }} tickLine={false} axisLine={false} />
               <YAxis domain={[0, 100]} tick={{ fill: '#6B7280', fontSize: 10 }} tickLine={false} axisLine={false}
                 tickFormatter={v => `${v}%`} />
@@ -589,8 +589,8 @@ export default function DetalleIntegrante({ cicloSeleccionado: cicloExterno }) {
               />
               <Line type="monotone" dataKey="pct" stroke="#22C55E" strokeWidth={2}
                 dot={{ fill: '#22C55E', r: 4 }} activeDot={{ r: 6, fill: '#16A34A' }} name="Cumplimiento" />
-              <Line type="monotone" dataKey="pctCalidad" stroke="#EAB308" strokeWidth={2}
-                strokeDasharray="4 4" dot={{ fill: '#EAB308', r: 3 }} activeDot={{ r: 5, fill: '#CA8A04' }}
+              <Line type="monotone" dataKey="pctCalidad" stroke="var(--desempeno)" strokeWidth={2}
+                strokeDasharray="4 4" dot={{ fill: 'var(--desempeno)', r: 3 }} activeDot={{ r: 5, fill: 'var(--desempeno)' }}
                 name="Calidad" />
             </LineChart>
           </ResponsiveContainer>

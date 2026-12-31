@@ -86,7 +86,7 @@ function TareaChip({ tarea, hoy, onClick, soloMia }) {
         : getIconoTipo(tarea.tipo)}
       <span className={`truncate font-medium ${colores.text}`}>{nombreCorto}</span>
       {!soloMia && (
-        <span className={`shrink-0 text-[9px] font-bold px-1 py-0.5 rounded-md bg-black/20 ${colores.text}`}>
+        <span className={`shrink-0 text-[9px] font-bold px-1 py-0.5 rounded-md bg-gray-900/60 ${colores.text}`}>
           {iniciales}
         </span>
       )}
@@ -124,7 +124,7 @@ function DiaCol({ fecha, tareas, hoy, esHoy, onClickTarea, onClickDia, soloMia, 
         onClick={() => (tareasDelDia.length > 0 || puedeCrear) && onClickDia(fecha, tareasDelDia)}
         className={`px-2 py-2 text-center border-b transition
           ${esHoy ? 'border-green-500/30' : 'border-gray-800/50'}
-          ${tareasDelDia.length > 0 || puedeCrear ? 'cursor-pointer hover:bg-white/5 rounded-t-xl' : ''}`}
+          ${tareasDelDia.length > 0 || puedeCrear ? 'cursor-pointer hover:bg-velo/5 rounded-t-xl' : ''}`}
       >
         <p className={`text-xs font-medium ${esHoy ? 'text-green-400' : esPasado ? 'text-gray-600' : 'text-gray-400'}`}>
           {DIAS_SEMANA[(fecha.getDay() + 6) % 7]}
@@ -711,7 +711,7 @@ export default function CalendarioTareas({ tareas: tareasBase, onClickTarea, sol
                   <div key={i}
                     onClick={() => (tareasDelDia.length > 0 || puedeCrear) && abrirAgenda(dia, tareasDelDia)}
                     className={`rounded-xl border p-1.5 min-h-[70px] transition
-                      ${tareasDelDia.length > 0 || puedeCrear ? 'cursor-pointer hover:bg-white/5' : ''}
+                      ${tareasDelDia.length > 0 || puedeCrear ? 'cursor-pointer hover:bg-velo/5' : ''}
                       ${esHoy              ? 'border-green-500/50 bg-green-950/20'
                       : sobrecargado && !esPasado ? 'border-red-700/40 bg-gray-900/30'
                       : esPasado           ? 'border-gray-800/30 bg-transparent'
