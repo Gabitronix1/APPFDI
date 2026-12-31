@@ -5,10 +5,13 @@ import { generarNotificaciones } from '../hooks/useNotificaciones'
 
 const AuthContext = createContext({})
 
+const CUENTA_DESACTIVADA = 'Tu cuenta está desactivada. Habla con tu jefatura si necesitas volver a entrar.'
+
 export function AuthProvider({ children }) {
   const [user, setUser]       = useState(null)
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [avisoAcceso, setAvisoAcceso] = useState('')
   const queryClient           = useQueryClient()
 
   useEffect(() => {
@@ -34,6 +37,13 @@ export function AuthProvider({ children }) {
       .eq('id', userId)
       .single()
 
+    // Persona desactivada por su jefatura: no entra
+    if (data?.activo === false) {
+      setAvisoAcceso(CUENTA_DESACTIVADA)
+      await supabase.auth.signOut()
+      return
+    }
+
     setProfile(data)
     setLoading(false)
 
@@ -55,7 +65,9 @@ export function AuthProvider({ children }) {
   }
 
   async function signIn(email, password) {
+    setAvisoAcceso('')
     const { error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error?.code === 'user_banned') setAvisoAcceso(CUENTA_DESACTIVADA)
     return { error }
   }
 
@@ -65,7 +77,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider value={{
-      user, profile, loading, signIn, signOut,
+      user, profile, loading, signIn, signOut, avisoAcceso,
       esSubgerente: profile?.rol === 'subgerente',
       deptosAsignados: profile?.deptos_asignados ?? [],
     }}>

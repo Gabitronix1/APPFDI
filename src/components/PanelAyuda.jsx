@@ -1,6 +1,40 @@
-import { X, CheckCircle2, Clock, RefreshCw, Sparkles, FileText, UserCheck, Plus, ChevronDown, Eye, Lock, TrendingUp, Star, GitBranch, Link2, Bell, Timer, Calendar } from 'lucide-react'
+import { X, CheckCircle2, Clock, RefreshCw, Sparkles, FileText, UserCheck, Plus, ChevronDown, Eye, Lock, TrendingUp, Star, GitBranch, Link2, Bell, Timer, Calendar, CalendarRange, Users, Settings2 } from 'lucide-react'
 
 const SECCIONES = [
+  {
+    titulo: 'Agenda de bloques',
+    icono: CalendarRange,
+    color: 'text-green-400',
+    bg: 'bg-green-900/10 border-green-800',
+    items: [
+      'Haz click en un bloque para completarlo, moverlo o ver su detalle.',
+      'También puedes arrastrarlo a otro día u hora. Si te equivocas, usa "Deshacer".',
+      'Mover un bloque cambia cuándo trabajas la tarea, no su fecha límite.',
+      'Haz click en un hueco para agregar una tarea o una reunión.',
+    ]
+  },
+  {
+    titulo: 'Reuniones',
+    icono: Users,
+    color: 'text-teal-400',
+    bg: 'bg-teal-900/10 border-teal-800',
+    items: [
+      'Aparecen en la agenda de cada participante y suman a su carga horaria.',
+      'No se completan ni se atrasan: no afectan el cumplimiento.',
+      'Las modifica quien las creó o el jefe de ese departamento.',
+    ]
+  },
+  {
+    titulo: 'Administrar el departamento (jefes)',
+    icono: Settings2,
+    color: 'text-blue-400',
+    bg: 'bg-blue-900/10 border-blue-800',
+    items: [
+      'Al desactivar a una persona eliges quién recibe sus tareas pendientes y plantillas. Su historial se conserva.',
+      'Renombrar un área actualiza también sus tareas anteriores.',
+      'Un área archivada deja de ofrecerse en tareas nuevas.',
+    ]
+  },
   {
     titulo: 'Cierres y tareas recurrentes',
     icono: RefreshCw,
