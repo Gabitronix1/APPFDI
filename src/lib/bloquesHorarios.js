@@ -25,10 +25,11 @@ export const TIPOS_ACTIVIDAD = [
   { id: 'cierre',         label: 'Cierre',     color: '#3B82F6', bar: 'bg-blue-500',   text: 'text-blue-300' },
   { id: 'recurrente_mes', label: 'Recurrente', color: '#A855F7', bar: 'bg-purple-500', text: 'text-purple-300' },
   { id: 'puntual',        label: 'Puntual',    color: '#F59E0B', bar: 'bg-amber-500',  text: 'text-amber-300' },
+  { id: 'reunion',        label: 'Reuniones',  color: '#14B8A6', bar: 'bg-teal-500',   text: 'text-teal-300' },
 ]
 
 export function tipoDe(tarea) {
-  if (tarea.tipo === 'cierre' || tarea.tipo === 'recurrente_mes') return tarea.tipo
+  if (['cierre', 'recurrente_mes', 'reunion'].includes(tarea.tipo)) return tarea.tipo
   return 'puntual'
 }
 
@@ -256,7 +257,8 @@ export function calcularIndicadores(tareas, desde, hasta) {
     .sort((a, b) => b.min - a.min)
 
   return {
-    tareas: enRango.length,
+    // Las reuniones suman horas, pero no son tareas
+    tareas: enRango.filter(t => tipoDe(t) !== 'reunion').length,
     totalMin,
     diasHabiles: habiles.length,
     horasDiaMin: horasDia,

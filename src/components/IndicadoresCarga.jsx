@@ -51,7 +51,7 @@ export default function IndicadoresCarga({
         nombre,
         ind: calcularIndicadores(tareas.filter(t => t.responsable_nombre === nombre), desde, hasta),
       }))
-      .filter(x => x.ind.tareas > 0)
+      .filter(x => x.ind.totalMin > 0)
       .sort((a, b) => b.ind.cargaPct - a.ind.cargaPct)
   }, [tareas, desde, hasta, porIntegrante])
 

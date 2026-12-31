@@ -7,7 +7,10 @@ import {
 import { useBloquesHorarios, useGuardarBloques } from '../hooks/useBloquesHorarios'
 import IndicadoresCarga from './IndicadoresCarga'
 import CrearTareaRapida, { puedeCrearEn } from './CrearTareaRapida'
-import MenuBloque from './MenuBloque'
+import MenuBloque, { MenuFlotante } from './MenuBloque'
+import ReunionModal from './ReunionModal'
+import { useAuth } from '../context/AuthContext'
+import { useReuniones, useMoverReunion, puedeEditarReunion, bloquesDeReuniones } from '../hooks/useReuniones'
 import DetalleTareaPanel from './DetalleTareaPanel'
 import {
   JORNADA_INICIO_MIN, JORNADA_FIN_MIN, SNAP_MIN, DIAS_CORTOS, MESES_ES,
@@ -25,6 +28,7 @@ const ESTILO_TIPO = {
   cierre:         { borde: 'border-l-blue-500',   bg: 'bg-blue-950/70',   text: 'text-blue-200',   icon: RefreshCw },
   recurrente_mes: { borde: 'border-l-purple-500', bg: 'bg-purple-950/70', text: 'text-purple-200', icon: CalendarClock },
   puntual:        { borde: 'border-l-amber-500',  bg: 'bg-amber-950/60',  text: 'text-amber-200',  icon: Sparkles },
+  reunion:        { borde: 'border-l-teal-500',   bg: 'bg-teal-950/70',   text: 'text-teal-200',   icon: Users },
 }
 
 const TERMINADA = ['completada', 'completada_con_atraso', 'no_completada']
@@ -32,6 +36,10 @@ const TERMINADA = ['completada', 'completada_con_atraso', 'no_completada']
 function iniciales(nombre) {
   if (!nombre) return '?'
   return nombre.split(' ').map(n => n.charAt(0)).join('').slice(0, 2).toUpperCase()
+}
+
+function nombresReunion(reunion) {
+  return (reunion.reunion_participantes ?? []).map(p => p.users?.nombre).filter(Boolean).join(', ')
 }
 
 function semanaInicial(tareas) {
@@ -159,7 +167,7 @@ function EditorBloque({ tarea, titulo = 'Bloque horario', horaSugerida = '', apl
 }
 
 // ── Bloque en la grilla ──────────────────────────────────────────────────────
-function Bloque({ item, rangoIni, mostrarResponsable, arrastrable, conflicto, onClick, onDragStart, onDragEnd }) {
+function Bloque({ item, etiqueta, rangoIni, mostrarResponsable, arrastrable, conflicto, onClick, onDragStart, onDragEnd }) {
   const { tarea, inicio, carril, carriles } = item
   const dur   = duracionDe(tarea)
   const tipo  = tipoDe(tarea)
@@ -176,7 +184,7 @@ function Bloque({ item, rangoIni, mostrarResponsable, arrastrable, conflicto, on
       onDragStart={e => onDragStart(e, tarea)}
       onDragEnd={onDragEnd}
       onClick={e => { e.stopPropagation(); onClick(tarea, e) }}
-      title={`${tarea.nombre_tarea}\n${minAHora(inicio)}–${minAHora(inicio + dur)} · ${formatDur(dur)}${tarea.responsable_nombre ? `\n${tarea.responsable_nombre}` : ''}`}
+      title={`${tarea.nombre_tarea}\n${minAHora(inicio)}–${minAHora(inicio + dur)} · ${formatDur(dur)}${tarea.reunion ? `\n${nombresReunion(tarea.reunion)}` : tarea.responsable_nombre ? `\n${tarea.responsable_nombre}` : ''}`}
       className={`absolute rounded-md border-l-4 ${est.borde} ${est.bg} px-1.5 py-0.5 overflow-hidden
         text-[11px] leading-tight shadow-sm transition
         ${terminada ? 'opacity-50' : ''}
@@ -199,7 +207,7 @@ function Bloque({ item, rangoIni, mostrarResponsable, arrastrable, conflicto, on
         <div className="flex items-center gap-1 text-[10px] text-gray-400 mt-0.5">
           <span className="tabular-nums">{minAHora(inicio)}–{minAHora(inicio + dur)}</span>
           {mostrarResponsable && (
-            <span className="ml-auto font-bold text-gray-300 bg-black/30 rounded px-1">{iniciales(tarea.responsable_nombre)}</span>
+            <span className="ml-auto font-bold text-gray-300 bg-black/30 rounded px-1">{etiqueta ?? iniciales(tarea.responsable_nombre)}</span>
           )}
         </div>
       )}
@@ -241,7 +249,8 @@ function ChipSinHorario({ tarea, mostrarResponsable, editando, puedeArrastrar, o
 //                 el botón "Editar bloques" (series y autoasignación)
 //   onClickTarea: abre la tarea para completarla (o su detalle si ya terminó)
 //   crearTarea:   { ciclo, departamento } → habilita crear tareas haciendo click
-//                 en un hueco de la grilla (sólo ciclos activos)
+//                 en un hueco de la grilla (sólo ciclos activos). Las reuniones
+//                 no dependen del ciclo: basta con puedeEditar
 //   responsable:  { id, nombre } dueño de la agenda cuando soloMia
 //   equipo:       [{ id, nombre }] integrantes para el selector rápido (además
 //                 de los que ya tienen tareas)
@@ -255,7 +264,7 @@ export default function PlanificadorBloques({
 
   // Cambios optimistas mientras se guarda (id → campos)
   const [locales, setLocales] = useState({})
-  const tareas = useMemo(
+  const tareasCiclo = useMemo(
     () => tareasServidor.map(t => (locales[t.id] ? { ...t, ...locales[t.id] } : t)),
     [tareasServidor, locales]
   )
@@ -276,15 +285,43 @@ export default function PlanificadorBloques({
   const [propuesta, setPropuesta]   = useState(null)   // autoasignación pendiente de confirmar
   const [hueco, setHueco]           = useState(null)   // { fecha, inicio } bajo el mouse
   const [nueva, setNueva]           = useState(null)   // valores iniciales de la tarea a crear
+  const [elegir, setElegir]         = useState(null)   // { inicial, punto } ¿tarea o reunión?
+  const [reunion, setReunion]       = useState(null)   // { reunion } | { inicial } modal de reunión
   const arrastre = useRef(null)                         // { tarea, offsetMin }
   const puedeCrear = puedeCrearEn(crearTarea)
-  const puedeMover = puedeEditar && !faltaMigracion
 
   useEffect(() => {
     if (!aviso) return
     const t = setTimeout(() => setAviso(null), aviso.deshacer ? 8000 : 4000)
     return () => clearTimeout(t)
   }, [aviso])
+
+  // ── Rango de los indicadores ───────────────────────────────────────────────
+  const [desde, hasta] = useMemo(() => {
+    if (periodo === 'semana') return [lunes, sumarDias(lunes, 6)]
+    const ref = sumarDias(lunes, 3) // el jueves define el mes de la semana
+    return [new Date(ref.getFullYear(), ref.getMonth(), 1), new Date(ref.getFullYear(), ref.getMonth() + 1, 0)]
+  }, [periodo, lunes])
+
+  // ── Reuniones: un bloque por participante, mezclado con las tareas ─────────
+  const { profile } = useAuth()
+  const moverReunionMut = useMoverReunion()
+  const domingo = sumarDias(lunes, 6)
+  const { reuniones, faltaTabla, error: errorReuniones } = useReuniones(
+    fechaStr(desde < lunes ? desde : lunes), fechaStr(hasta > domingo ? hasta : domingo)
+  )
+  const bloquesReunion = useMemo(() => {
+    if (soloMia) {
+      return bloquesDeReuniones(reuniones, p => (responsable?.id ? p.id === responsable.id : p.nombre === responsable?.nombre))
+    }
+    const delEquipo = new Set([...tareasCiclo.map(t => t.responsable_nombre), ...(equipo ?? []).map(u => u.nombre)])
+    return bloquesDeReuniones(reuniones, p => delEquipo.has(p.nombre))
+  }, [reuniones, soloMia, responsable, equipo, tareasCiclo])
+  const tareas = useMemo(() => [...tareasCiclo, ...bloquesReunion], [tareasCiclo, bloquesReunion])
+
+  const puedeMover        = puedeEditar && !faltaMigracion
+  const puedeCrearReunion = puedeEditar && !faltaTabla && !errorReuniones
+  const puedeAgregar      = puedeCrear || puedeCrearReunion
 
   const integrantes = useMemo(
     () => [...new Set([
@@ -337,13 +374,6 @@ export default function PlanificadorBloques({
   const horas = []
   for (let m = rangoIni; m < rangoFin; m += 60) horas.push(m)
 
-  // Rango de los indicadores
-  const [desde, hasta] = useMemo(() => {
-    if (periodo === 'semana') return [lunes, sumarDias(lunes, 6)]
-    const ref = sumarDias(lunes, 3) // el jueves define el mes de la semana
-    return [new Date(ref.getFullYear(), ref.getMonth(), 1), new Date(ref.getFullYear(), ref.getMonth() + 1, 0)]
-  }, [periodo, lunes])
-
   const hoyStr = fechaStr(new Date())
   const labelSemana = `${dias[0].getDate()} ${MESES_ES[dias[0].getMonth()].slice(0, 3)} – ${dias[dias.length - 1].getDate()} ${MESES_ES[dias[dias.length - 1].getMonth()].slice(0, 3)} ${dias[dias.length - 1].getFullYear()}`
   const labelPeriodo = periodo === 'semana' ? 'esta semana' : MESES_ES[desde.getMonth()]
@@ -381,20 +411,24 @@ export default function PlanificadorBloques({
   }
 
   function handleMoverHueco(e, fecha) {
-    if (!puedeCrear || arrastre.current) return
+    if (!puedeAgregar || arrastre.current) return
     if (e.target !== e.currentTarget) { if (hueco) setHueco(null); return }
     const inicio = minutoHueco(e)
     if (hueco?.fecha !== fecha || hueco?.inicio !== inicio) setHueco({ fecha, inicio })
   }
 
   function handleClickHueco(e, fecha) {
-    if (!puedeCrear || e.target !== e.currentTarget) return
-    abrirNueva(fecha, minAHora(minutoHueco(e)))
+    if (!puedeAgregar || e.target !== e.currentTarget) return
+    abrirNueva(e, fecha, minAHora(minutoHueco(e)))
   }
 
-  function abrirNueva(fecha, hora = null) {
+  // Si se pueden crear ambas cosas, primero pregunta cuál
+  function abrirNueva(e, fecha, hora = null) {
     setHueco(null)
-    setNueva({ fecha, hora_inicio: hora ?? '', ...responsableDeLaAgenda() })
+    const inicial = { fecha, hora_inicio: hora ?? '', ...responsableDeLaAgenda() }
+    if (puedeCrear && puedeCrearReunion) setElegir({ inicial, punto: { x: e.clientX, y: e.clientY } })
+    else if (puedeCrear) setNueva(inicial)
+    else setReunion({ inicial })
   }
 
   // ── Guardado ───────────────────────────────────────────────────────────────
@@ -444,8 +478,21 @@ export default function PlanificadorBloques({
     )
   }
 
+  function moverReunion(r, fecha, hora_inicio, deshacer = true) {
+    const previa = { fecha: r.fecha, hora: r.hora_inicio }
+    moverReunionMut.mutate({ id: r.id, fecha, hora_inicio }, {
+      onSuccess: () => setAviso({
+        tipo: 'ok',
+        texto: deshacer ? `${r.titulo}: ${fechaCorta(fecha)} ${hora_inicio.slice(0, 5)}, para todos los participantes` : 'Cambio deshecho',
+        deshacer: deshacer ? () => moverReunion(r, previa.fecha, previa.hora, false) : null,
+      }),
+      onError: err => setAviso({ tipo: 'error', texto: `No se pudo mover: ${err.message ?? err}` }),
+    })
+  }
+
   // ── Drag & drop ────────────────────────────────────────────────────────────
   function puedeArrastrar(tarea) {
+    if (tarea.reunion) return puedeEditar && puedeEditarReunion(tarea.reunion, profile)
     return editando || (puedeMover && !TERMINADA.includes(tarea.estado))
   }
 
@@ -491,6 +538,11 @@ export default function PlanificadorBloques({
     if (!a) return
     const inicio = minutoDesdeEvento(e, a)
     const { tarea } = a
+    if (tarea.reunion) {
+      const hora = minAHora(inicio)
+      if (fecha !== tarea.reunion.fecha || hora !== tarea.reunion.hora_inicio.slice(0, 5)) moverReunion(tarea.reunion, fecha, hora)
+      return
+    }
     const cambio = { tarea, hora_inicio: minAHora(inicio) }
     const cambiaHora = tarea.hora_inicio?.slice(0, 5) !== cambio.hora_inicio
     if (fecha !== fechaBloque(tarea)) cambio.fecha_programada = fecha === tarea.fecha_termino ? null : fecha
@@ -508,6 +560,7 @@ export default function PlanificadorBloques({
     arrastre.current = null
     setPreview(null)
     if (!a) return
+    if (a.tarea.reunion) { setAviso({ tipo: 'error', texto: 'Una reunión siempre necesita hora' }); return }
     const cambio = { tarea: a.tarea, hora_inicio: null }
     if (fecha && fecha !== fechaBloque(a.tarea)) cambio.fecha_programada = fecha === a.tarea.fecha_termino ? null : fecha
     if (!tieneHorario(a.tarea) && !('fecha_programada' in cambio)) return
@@ -515,7 +568,8 @@ export default function PlanificadorBloques({
   }
 
   function handleClickBloque(tarea, e) {
-    if (editando) setEditor(tarea)
+    if (tarea.reunion) setReunion({ reunion: tarea.reunion })
+    else if (editando) setEditor(tarea)
     else if (TERMINADA.includes(tarea.estado)) onClickTarea?.(tarea)
     else setMenu({ tarea, punto: { x: e.clientX, y: e.clientY } })
   }
@@ -629,7 +683,7 @@ export default function PlanificadorBloques({
         </div>
       )}
 
-      {(puedeCrear || puedeMover) && !editando && (
+      {(puedeAgregar || puedeMover) && !editando && (
         <div className="px-5 py-1.5 border-b border-gray-800/60 text-[11px] text-gray-500 flex items-center flex-wrap gap-x-4 gap-y-0.5">
           {puedeMover && (
             <span className="flex items-center gap-1.5">
@@ -637,11 +691,11 @@ export default function PlanificadorBloques({
               Haz click en un bloque para completarlo o moverlo, o arrástralo a otro día u hora.
             </span>
           )}
-          {puedeCrear && (
+          {puedeAgregar && (
             <span className="flex items-center gap-1.5">
               <Plus className="w-3 h-3 text-green-500 shrink-0" />
-              Haz click en un hueco para crear una tarea en ese horario
-              {!soloMia && integrante === 'todos' ? ' (elige una persona arriba para asignársela directo)' : ''}.
+              Haz click en un hueco para crear {puedeCrear && puedeCrearReunion ? 'una tarea o reunión' : puedeCrear ? 'una tarea' : 'una reunión'} en ese horario
+              {!soloMia && integrante === 'todos' ? ' (elige una persona arriba para agendársela directo)' : ''}.
             </span>
           )}
         </div>
@@ -655,6 +709,15 @@ export default function PlanificadorBloques({
             (<code className="text-amber-200">supabase/migrations/20261216_bloques_horarios.sql</code>).
             Mientras tanto, todas las tareas se muestran como “sin horario”.
           </span>
+        </div>
+      )}
+
+      {errorReuniones && (
+        <div className="flex items-start gap-2 px-5 py-3 bg-amber-950/40 border-b border-amber-900/50 text-xs text-amber-300">
+          <Database className="w-4 h-4 shrink-0 mt-0.5" />
+          {faltaTabla
+            ? <span>Falta aplicar la migración de reuniones en la base de datos (<code className="text-amber-200">supabase/migrations/20261231_reuniones.sql</code>).</span>
+            : <span>No se pudieron cargar las reuniones: la agenda y la carga horaria se muestran sin ellas.</span>}
         </div>
       )}
 
@@ -695,8 +758,8 @@ export default function PlanificadorBloques({
                   onDrop={e => handleDropSinHorario(e, f)}
                   className={`border-l border-gray-800 px-1 pb-1.5 ${esHoy ? 'bg-green-950/20' : ''}`}>
                   <div className="text-center py-1.5 relative group">
-                    {puedeCrear && (
-                      <button onClick={() => abrirNueva(f)} title="Nueva tarea este día (sin horario)"
+                    {puedeAgregar && (
+                      <button onClick={e => abrirNueva(e, f)} title="Agregar algo este día"
                         className="absolute right-0 top-1 p-0.5 rounded text-gray-600 hover:text-green-400 hover:bg-gray-800 opacity-0 group-hover:opacity-100 focus:opacity-100 transition">
                         <Plus className="w-3.5 h-3.5" />
                       </button>
@@ -742,7 +805,11 @@ export default function PlanificadorBloques({
               {dias.map(d => {
                 const f = fechaStr(d)
                 const { conHora } = porDia[f]
-                const items = layoutCarriles(conHora)
+                // En la vista de equipo, una reunión se dibuja una sola vez aunque
+                // participen varios (en conHora hay un bloque por persona)
+                const porReunion = {}
+                for (const t of conHora) if (t.reunion) (porReunion[t.reunion.id] ??= []).push(t)
+                const items = layoutCarriles(conHora.filter(t => !t.reunion || porReunion[t.reunion.id][0] === t))
                 const esHoy = f === hoyStr
                 return (
                   <div key={f}
@@ -752,7 +819,7 @@ export default function PlanificadorBloques({
                     onMouseMove={e => handleMoverHueco(e, f)}
                     onMouseLeave={() => setHueco(null)}
                     onClick={e => handleClickHueco(e, f)}
-                    className={`relative border-l border-gray-800 ${esHoy ? 'bg-green-950/10' : ''} ${puedeCrear ? 'cursor-cell' : ''}`}
+                    className={`relative border-l border-gray-800 ${esHoy ? 'bg-green-950/10' : ''} ${puedeAgregar ? 'cursor-cell' : ''}`}
                     style={{ height: (rangoFin - rangoIni) * PX_MIN }}
                   >
                     {/* líneas de hora */}
@@ -771,7 +838,8 @@ export default function PlanificadorBloques({
                     {items.map(it => (
                       <Bloque key={it.tarea.id} item={it} rangoIni={rangoIni}
                         mostrarResponsable={mostrarResponsable} arrastrable={puedeArrastrar(it.tarea)}
-                        conflicto={hayConflicto(it.tarea, conHora)}
+                        etiqueta={it.tarea.reunion?.reunion_participantes.length > 1 ? `${it.tarea.reunion.reunion_participantes.length} pers.` : undefined}
+                        conflicto={(porReunion[it.tarea.reunion?.id] ?? [it.tarea]).some(t => hayConflicto(t, conHora))}
                         onClick={handleClickBloque} onDragStart={handleDragStart} onDragEnd={handleDragEnd} />
                     ))}
 
@@ -780,7 +848,7 @@ export default function PlanificadorBloques({
                         style={{ top: (hueco.inicio - rangoIni) * PX_MIN, height: 60 * PX_MIN - 2 }}>
                         <Plus className="w-3 h-3 shrink-0" />
                         <span className="tabular-nums">{minAHora(hueco.inicio)}</span>
-                        <span className="truncate">Nueva tarea</span>
+                        <span className="truncate">{puedeCrear && puedeCrearReunion ? 'Agregar' : puedeCrear ? 'Nueva tarea' : 'Nueva reunión'}</span>
                       </div>
                     )}
 
@@ -805,6 +873,7 @@ export default function PlanificadorBloques({
         <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm border-l-4 border-l-blue-500 bg-blue-950" />Cierre</span>
         <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm border-l-4 border-l-purple-500 bg-purple-950" />Recurrente</span>
         <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm border-l-4 border-l-amber-500 bg-amber-950" />Puntual</span>
+        <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm border-l-4 border-l-teal-500 bg-teal-950" />Reunión</span>
         <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm ring-1 ring-red-500" />Bloques que se cruzan</span>
         <span className="flex items-center gap-1 opacity-60"><span className="w-2.5 h-2.5 rounded-sm bg-gray-600" />Terminada</span>
         <span className="ml-auto flex items-center gap-1"><Clock className="w-3 h-3" />Alto del bloque = duración</span>
@@ -881,6 +950,22 @@ export default function PlanificadorBloques({
         />
       )}
 
+      {elegir && (
+        <ElegirTipo punto={elegir.punto} inicial={elegir.inicial} onCerrar={() => setElegir(null)}
+          onTarea={() => { setNueva(elegir.inicial); setElegir(null) }}
+          onReunion={() => { setReunion({ inicial: elegir.inicial }); setElegir(null) }} />
+      )}
+
+      {reunion && (
+        <ReunionModal
+          reunion={reunion.reunion}
+          inicial={reunion.inicial}
+          departamento={crearTarea?.departamento}
+          onClose={() => setReunion(null)}
+          onListo={texto => setAviso({ tipo: 'ok', texto })}
+        />
+      )}
+
       {detalle && <DetalleTareaPanel tarea={detalle} onClose={() => setDetalle(null)} />}
 
       {nueva && (
@@ -929,6 +1014,18 @@ export default function PlanificadorBloques({
         </div>
       )}
     </div>
+  )
+}
+
+function ElegirTipo({ punto, inicial, onTarea, onReunion, onCerrar }) {
+  return (
+    <MenuFlotante punto={punto} onCerrar={onCerrar}
+      titulo="¿Qué quieres agregar?"
+      lineas={[`${fechaCorta(inicial.fecha)}${inicial.hora_inicio ? ` · ${inicial.hora_inicio}` : ''}`]}
+      opciones={[
+        { label: 'Tarea',   icon: Sparkles, color: 'text-amber-400', accion: onTarea },
+        { label: 'Reunión', icon: Users,    color: 'text-teal-400',  accion: onReunion },
+      ]} />
   )
 }
 
