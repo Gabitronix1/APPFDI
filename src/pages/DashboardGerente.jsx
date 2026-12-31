@@ -31,7 +31,7 @@ function BarraDepto({ pct, pctCalidad }) {
       {pctCalidad !== null && (
         <div className="flex items-center gap-3">
           <div className="flex-1 bg-gray-800 rounded-full h-1.5">
-            <div className="h-1.5 rounded-full transition-all duration-700 bg-yellow-500"
+            <div className="h-1.5 rounded-full transition-all duration-700 bg-sky-400"
               style={{ width: `${pctCalidad}%` }} />
           </div>
           <span className={`text-xs font-bold w-10 text-right shrink-0 ${colorCal}`}>{pctCalidad}%</span>
@@ -43,7 +43,7 @@ function BarraDepto({ pct, pctCalidad }) {
           <span className="text-xs text-gray-600">Completadas</span>
         </div>
         <div className="flex items-center gap-1">
-          <span className="w-2 h-0.5 bg-yellow-500 inline-block rounded" />
+          <span className="w-2 h-0.5 bg-sky-400 inline-block rounded" />
           <span className="text-xs text-gray-600">Calidad promedio</span>
         </div>
       </div>
@@ -229,7 +229,7 @@ export default function DashboardGerente() {
               {pctGlobal}%
             </p>
             {pctCalidadGlobal !== null && (
-              <p className="text-xs text-yellow-400">{pctCalidadGlobal}% calidad</p>
+              <p className="text-xs text-sky-400">{pctCalidadGlobal}% calidad</p>
             )}
           </div>
         </div>
@@ -243,7 +243,7 @@ export default function DashboardGerente() {
         </div>
         {pctCalidadGlobal !== null && (
           <div className="w-full bg-gray-800 rounded-full h-1.5 overflow-hidden mb-3">
-            <div className="h-1.5 rounded-full transition-all duration-700 bg-yellow-500"
+            <div className="h-1.5 rounded-full transition-all duration-700 bg-sky-400"
               style={{ width: `${pctCalidadGlobal}%` }} />
           </div>
         )}
@@ -266,14 +266,14 @@ export default function DashboardGerente() {
                 <span className="text-xs text-gray-500">Tareas completadas</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-3 h-0.5 bg-yellow-500 inline-block" />
+                <span className="w-3 h-0.5 bg-sky-400 inline-block" />
                 <span className="text-xs text-gray-500">Calidad promedio</span>
               </div>
             </div>
           </div>
           <ResponsiveContainer width="100%" height={180}>
             <LineChart data={historial} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--linea)" />
               <XAxis dataKey="mes" tick={{ fill: '#6B7280', fontSize: 9 }} tickLine={false} axisLine={false} />
               <YAxis domain={[0, 100]} tick={{ fill: '#6B7280', fontSize: 10 }} tickLine={false} axisLine={false} tickFormatter={v => `${v}%`} />
               <Tooltip
@@ -300,8 +300,8 @@ export default function DashboardGerente() {
               />
               <Line type="monotone" dataKey="pct" stroke="#22C55E" strokeWidth={2}
                 dot={{ fill: '#22C55E', r: 3 }} activeDot={{ r: 5 }} name="% Completadas" />
-              <Line type="monotone" dataKey="pctPromedio" stroke="#EAB308" strokeWidth={2}
-                strokeDasharray="4 4" dot={{ fill: '#EAB308', r: 3 }} activeDot={{ r: 5 }} name="Calidad promedio" />
+              <Line type="monotone" dataKey="pctPromedio" stroke="var(--desempeno)" strokeWidth={2}
+                strokeDasharray="4 4" dot={{ fill: 'var(--desempeno)', r: 3 }} activeDot={{ r: 5 }} name="Calidad promedio" />
             </LineChart>
           </ResponsiveContainer>
         </div>

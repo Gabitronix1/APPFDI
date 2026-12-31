@@ -928,7 +928,7 @@ export default function NuevaTareaModal({ cicloSeleccionado, onClose, onCreada, 
                 type="time" step="900" value={form.hora_inicio}
                 onChange={e => setForm(prev => ({ ...prev, hora_inicio: e.target.value }))}
                 className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm
-                           focus:outline-none focus:border-green-500 [color-scheme:dark]"
+                           focus:outline-none focus:border-green-500"
               />
               {form.hora_inicio && (
                 <button type="button" onClick={() => setForm(prev => ({ ...prev, hora_inicio: '' }))}

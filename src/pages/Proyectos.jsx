@@ -88,7 +88,7 @@ function Ring({ pct, color, size = 56 }) {
       <svg width={size} height={size} viewBox="0 0 56 56"
         style={{ transform: 'rotate(-90deg)', display: 'block' }}>
         <circle cx="28" cy="28" r={r} fill="none"
-          stroke="rgba(255,255,255,0.06)" strokeWidth="5" />
+          stroke="var(--pista)" strokeWidth="5" />
         <circle cx="28" cy="28" r={r} fill="none"
           stroke={color} strokeWidth="5"
           strokeDasharray={circum}

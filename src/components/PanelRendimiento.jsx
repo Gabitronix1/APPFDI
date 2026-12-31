@@ -56,7 +56,7 @@ function PctRing({ pct, size = 56 }) {
   const color = pct === 100 ? '#22c55e' : pct >= 75 ? '#f59e0b' : pct >= 50 ? '#f97316' : '#ef4444'
   return (
     <svg width={size} height={size} viewBox="0 0 48 48">
-      <circle cx="24" cy="24" r={r} fill="none" stroke="#374151" strokeWidth="4" />
+      <circle cx="24" cy="24" r={r} fill="none" stroke="var(--linea)" strokeWidth="4" />
       <circle cx="24" cy="24" r={r} fill="none" stroke={color} strokeWidth="4"
         strokeDasharray={`${dash} ${circ}`} strokeLinecap="round"
         transform="rotate(-90 24 24)"
@@ -180,7 +180,7 @@ function ModalHistorialArea({ area, departamento, onClose }) {
                         <span className="text-xs text-gray-500">Cumplimiento</span>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <span className="w-3 h-0.5 bg-yellow-500 inline-block rounded" />
+                        <span className="w-3 h-0.5 bg-sky-400 inline-block rounded" />
                         <span className="text-xs text-gray-500">Calidad</span>
                       </div>
                       {compararAnio && (
@@ -190,7 +190,7 @@ function ModalHistorialArea({ area, departamento, onClose }) {
                             <span className="text-xs text-gray-600">Cumplimiento (año anterior)</span>
                           </div>
                           <div className="flex items-center gap-1.5">
-                            <span className="w-3 h-0.5 bg-yellow-500/40 inline-block rounded" />
+                            <span className="w-3 h-0.5 bg-sky-400/40 inline-block rounded" />
                             <span className="text-xs text-gray-600">Calidad (año anterior)</span>
                           </div>
                         </>
@@ -202,7 +202,7 @@ function ModalHistorialArea({ area, departamento, onClose }) {
                   <ResponsiveContainer width="100%" height={180}>
                     <LineChart data={grafico} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}
                       onClick={handleClickGrafico} style={{ cursor: 'pointer' }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--linea)" />
                       <XAxis dataKey="mes" tick={{ fill: '#6B7280', fontSize: 9 }} tickLine={false} axisLine={false} />
                       <YAxis domain={[0, 100]} tick={{ fill: '#6B7280', fontSize: 10 }} tickLine={false} axisLine={false} tickFormatter={v => `${v}%`} />
                       <Tooltip
@@ -230,13 +230,13 @@ function ModalHistorialArea({ area, departamento, onClose }) {
                       />
                       <Line type="monotone" dataKey="pct" stroke="#22C55E" strokeWidth={2}
                         dot={{ fill: '#22C55E', r: 3 }} activeDot={{ r: 5 }} name="Cumplimiento" />
-                      <Line type="monotone" dataKey="calidad" stroke="#EAB308" strokeWidth={2}
-                        strokeDasharray="4 4" dot={{ fill: '#EAB308', r: 3 }} activeDot={{ r: 5 }} name="Calidad" />
+                      <Line type="monotone" dataKey="calidad" stroke="var(--desempeno)" strokeWidth={2}
+                        strokeDasharray="4 4" dot={{ fill: 'var(--desempeno)', r: 3 }} activeDot={{ r: 5 }} name="Calidad" />
                       {compararAnio && (
                         <>
                           <Line type="monotone" dataKey="pctAnterior" stroke="#22C55E" strokeOpacity={0.4} strokeWidth={2}
                             strokeDasharray="2 3" dot={false} connectNulls name="Cumplimiento (año anterior)" />
-                          <Line type="monotone" dataKey="calidadAnterior" stroke="#EAB308" strokeOpacity={0.4} strokeWidth={2}
+                          <Line type="monotone" dataKey="calidadAnterior" stroke="var(--desempeno)" strokeOpacity={0.4} strokeWidth={2}
                             strokeDasharray="2 3" dot={false} connectNulls name="Calidad (año anterior)" />
                         </>
                       )}
@@ -554,7 +554,7 @@ export default function PanelRendimiento({ tareas, historial, departamento }) {
                       <span className="text-xs text-gray-500">Tareas completadas</span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <span className="w-3 h-0.5 bg-yellow-500 inline-block" />
+                      <span className="w-3 h-0.5 bg-sky-400 inline-block" />
                       <span className="text-xs text-gray-500">Calidad promedio</span>
                     </div>
                     {compararAnioTendencia && (
@@ -564,7 +564,7 @@ export default function PanelRendimiento({ tareas, historial, departamento }) {
                           <span className="text-xs text-gray-600">Completadas (año anterior)</span>
                         </div>
                         <div className="flex items-center gap-1.5">
-                          <span className="w-3 h-0.5 bg-yellow-500/40 inline-block" />
+                          <span className="w-3 h-0.5 bg-sky-400/40 inline-block" />
                           <span className="text-xs text-gray-600">Calidad (año anterior)</span>
                         </div>
                       </>
@@ -576,7 +576,7 @@ export default function PanelRendimiento({ tareas, historial, departamento }) {
                 <ResponsiveContainer width="100%" height={200}>
                   <LineChart data={datosTendencia} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}
                     onClick={handleClickTendencia} style={{ cursor: 'pointer' }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--linea)" />
                     <XAxis dataKey="mes" tick={{ fill: '#6B7280', fontSize: 9 }} tickLine={false} axisLine={false} />
                     <YAxis domain={[0, 100]} tick={{ fill: '#6B7280', fontSize: 10 }} tickLine={false} axisLine={false} tickFormatter={v => `${v}%`} />
                     <Tooltip
@@ -604,14 +604,14 @@ export default function PanelRendimiento({ tareas, historial, departamento }) {
                     />
                     <Line type="monotone" dataKey="pct" stroke="#22C55E" strokeWidth={2}
                       dot={{ fill: '#22C55E', r: 4 }} activeDot={{ r: 6, fill: '#16A34A' }} name="% Completadas" />
-                    <Line type="monotone" dataKey="pctPromedio" stroke="#EAB308" strokeWidth={2}
-                      strokeDasharray="4 4" dot={{ fill: '#EAB308', r: 3 }} activeDot={{ r: 5, fill: '#CA8A04' }}
+                    <Line type="monotone" dataKey="pctPromedio" stroke="var(--desempeno)" strokeWidth={2}
+                      strokeDasharray="4 4" dot={{ fill: 'var(--desempeno)', r: 3 }} activeDot={{ r: 5, fill: 'var(--desempeno)' }}
                       name="Calidad promedio" />
                     {compararAnioTendencia && (
                       <>
                         <Line type="monotone" dataKey="pctAnterior" stroke="#22C55E" strokeOpacity={0.4} strokeWidth={2}
                           strokeDasharray="2 3" dot={false} connectNulls name="Completadas (año anterior)" />
-                        <Line type="monotone" dataKey="pctPromedioAnterior" stroke="#EAB308" strokeOpacity={0.4} strokeWidth={2}
+                        <Line type="monotone" dataKey="pctPromedioAnterior" stroke="var(--desempeno)" strokeOpacity={0.4} strokeWidth={2}
                           strokeDasharray="2 3" dot={false} connectNulls name="Calidad (año anterior)" />
                       </>
                     )}

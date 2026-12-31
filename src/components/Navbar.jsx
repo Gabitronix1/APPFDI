@@ -11,7 +11,8 @@ import CambiadorMes from './CambiadorMes'
 import PanelAyuda from './PanelAyuda'
 import NotificacionesPanel from './NotificacionesPanel'
 import { useNotificaciones } from '../hooks/useNotificaciones'
-import logo from '../assets/logo_fdi.png'
+import Logo from './Logo'
+import BotonTema from './BotonTema'
 
 const MESES = [
   'Enero','Febrero','Marzo','Abril','Mayo','Junio',
@@ -130,7 +131,7 @@ export default function Navbar({ cicloSeleccionado, onCambiarCiclo,
 
           {/* Logo */}
           <div className="items-center gap-2 shrink-0 hidden sm:flex">
-            <img src={logo} alt="FDI" className="h-12 w-auto" />
+            <Logo alt="FDI" className="h-12 w-auto" />
             <span className="font-bold text-white text-sm">
               {esGerente ? 'Vista Gerencial' : esSubgerente ? 'Vista Subgerencial' : 'Gestión FDI'}
             </span>
@@ -188,6 +189,8 @@ export default function Navbar({ cicloSeleccionado, onCambiarCiclo,
                 <span className="hidden sm:inline text-xs">Cerrar ciclo</span>
               </button>
             )}
+
+            <BotonTema />
 
             {/* Ayuda */}
             <button

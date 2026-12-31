@@ -1,6 +1,17 @@
-import { X, CheckCircle2, Clock, RefreshCw, Sparkles, FileText, UserCheck, Plus, ChevronDown, Eye, Lock, TrendingUp, Star, GitBranch, Link2, Bell, Timer, Calendar, CalendarRange, Users, Settings2 } from 'lucide-react'
+import { X, CheckCircle2, Clock, RefreshCw, Sparkles, FileText, UserCheck, Plus, ChevronDown, Eye, Lock, TrendingUp, Star, GitBranch, Link2, Bell, Timer, Calendar, CalendarRange, Users, Settings2, Target } from 'lucide-react'
 
 const SECCIONES = [
+  {
+    titulo: 'Indicadores y fondo',
+    icono: Target,
+    color: 'text-sky-400',
+    bg: 'bg-sky-900/10 border-sky-800',
+    items: [
+      'Anillo exterior: cumplimiento (tareas terminadas de las que ya vencieron). Anillo interior: desempeño (nota promedio).',
+      'La etiqueta roja cuenta las tareas atrasadas o no completadas. Haz click en una tarjeta para ver su detalle.',
+      'El sol o la luna de la barra superior cambia entre fondo oscuro y claro. Se recuerda en ese navegador.',
+    ]
+  },
   {
     titulo: 'Agenda de bloques',
     icono: CalendarRange,

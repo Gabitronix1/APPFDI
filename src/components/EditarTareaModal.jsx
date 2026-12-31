@@ -885,7 +885,7 @@ export default function EditarTareaModal({ tarea, onClose, cicloId }) {
                   type="time" step="900" value={horaInicio}
                   onChange={e => setHoraInicio(e.target.value)}
                   className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white text-sm
-                             focus:outline-none focus:border-green-500 [color-scheme:dark]"
+                             focus:outline-none focus:border-green-500"
                 />
                 {horaInicio && (
                   <button type="button" onClick={() => setHoraInicio('')}

@@ -20,7 +20,7 @@ function fechasSemanales(desde, hasta) {
   return fechas
 }
 
-const campo = 'w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-teal-500 disabled:opacity-70 [color-scheme:dark]'
+const campo = 'w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-teal-500 disabled:opacity-70'
 
 // reunion: la existente (ver / editar) o null para crear
 // inicial: { fecha, hora_inicio, responsable_id } valores al crear

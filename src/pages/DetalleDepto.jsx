@@ -365,7 +365,7 @@ export default function DetalleDepto() {
           </div>
           <ResponsiveContainer width="100%" height={200}>
             <LineChart data={historial} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--linea)" />
               <XAxis dataKey="mes" tick={{ fill: '#6B7280', fontSize: 10 }} tickLine={false} axisLine={false} />
               <YAxis domain={[0, 100]} tick={{ fill: '#6B7280', fontSize: 10 }} tickLine={false} axisLine={false} tickFormatter={v => `${v}%`} />
               <Tooltip content={<CustomTooltip />} />

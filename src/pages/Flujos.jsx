@@ -460,7 +460,7 @@ function MapaFlujos({ solicitudes, dependencias = [], deptoSeleccionado, onSelec
     nodeSel.append('text')
       .attr('text-anchor', 'middle')
       .attr('y', 52)
-      .attr('fill', '#d1d5db')
+      .attr('fill', 'var(--rotulo)')
       .attr('font-size', '10px')
       .style('pointer-events', 'none')
       .text(d => d.nombre)
