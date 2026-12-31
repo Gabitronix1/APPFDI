@@ -42,6 +42,13 @@ export function parseFecha(str) {
   return new Date(a, m - 1, d)
 }
 
+// 'YYYY-MM-DD' → 'Mié 16-12'
+export function fechaCorta(str) {
+  if (!str) return ''
+  const d = parseFecha(str)
+  return `${DIAS_CORTOS[(d.getDay() + 6) % 7]} ${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
 export function lunesDe(fecha) {
   const d = new Date(fecha)
   d.setHours(0, 0, 0, 0)
